@@ -78,6 +78,7 @@ export function ColorFilter({
       align="start"
       ariaLabel={ariaLabel}
       placement="auto"
+      panelClassName="rounded-[6px]"
       value={value}
       onChange={onChange}
       options={options}

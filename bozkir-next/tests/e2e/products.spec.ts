@@ -39,6 +39,7 @@ test.describe('Ürünler ve katalog', () => {
 
     const panel = page.getByRole('listbox', { name: 'Renkler' });
     await expect(panel).toBeVisible();
+    expect(await panel.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('6px');
     const triggerBox = await trigger.boundingBox();
     const panelBox = await panel.boundingBox();
     expect(triggerBox).not.toBeNull();

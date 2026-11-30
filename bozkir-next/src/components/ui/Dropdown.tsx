@@ -34,6 +34,7 @@ export function Dropdown({
   align = 'end',
   size = 'md',
   triggerClassName,
+  panelClassName,
   placement = 'auto',
   previewDots,
   disabled = false,
@@ -46,6 +47,8 @@ export function Dropdown({
   align?: 'start' | 'end';
   size?: 'sm' | 'md';
   triggerClassName?: string;
+  /** Portalanmış liste panelinin görsel sınıfları (ör. köşe yarıçapı). */
+  panelClassName?: string;
   placement?: DropdownPlacement;
   /** Tetikleyicide önizleme için renk noktaları (ör. aktif renk/facet'ler). */
   previewDots?: string[];
@@ -213,7 +216,10 @@ export function Dropdown({
               width: pos.width,
               transformOrigin: pos.openUp ? 'bottom center' : 'top center',
             }}
-            className="dropdown-panel z-[300] max-h-[min(20rem,60vh)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-1 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.03]"
+            className={cn(
+              'dropdown-panel z-[300] max-h-[min(20rem,60vh)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-1 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.03]',
+              panelClassName,
+            )}
           >
             {options.map((opt, i) => {
               const isSelected = opt.value === value;
