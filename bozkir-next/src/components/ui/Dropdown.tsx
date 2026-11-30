@@ -37,6 +37,7 @@ export function Dropdown({
   panelClassName,
   placement = 'auto',
   previewDots,
+  showTriggerDot = true,
   disabled = false,
 }: {
   value: string;
@@ -52,6 +53,8 @@ export function Dropdown({
   placement?: DropdownPlacement;
   /** Tetikleyicide önizleme için renk noktaları (ör. aktif renk/facet'ler). */
   previewDots?: string[];
+  /** Seçili seçeneğin noktasını tetikleyicide göstermeyi kapatır (liste korunur). */
+  showTriggerDot?: boolean;
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -180,7 +183,7 @@ export function Dropdown({
                 </span>
               )}
             </>
-          ) : selected?.dot ? (
+          ) : showTriggerDot && selected?.dot ? (
             <span
               className="h-3 w-3 flex-none rounded-full border border-black/10"
               style={{ backgroundColor: selected.dot }}

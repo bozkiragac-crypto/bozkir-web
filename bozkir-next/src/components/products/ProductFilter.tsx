@@ -12,6 +12,8 @@ import { useDictionary } from '@/i18n/DictionaryProvider';
 import { isLocale } from '@/i18n/config';
 import { localizeColor } from '@/data/color-names';
 
+const FILTER_PILL_CLASS = 'min-w-[11rem]';
+
 interface ProductFilterProps {
   categories: Category[];
   /** Mevcut yüzey değerleri (facet). Boşsa yüzey filtresi gösterilmez. */
@@ -265,14 +267,15 @@ export function ProductFilter({
         </label>
         <Select
           id="category-filter"
+          className={FILTER_PILL_CLASS}
           value={activeCategory}
           onChange={(e) => onCategoryChange(e.target.value)}
           aria-label={t('catalog.category')}
         >
-          <option value="">{t('catalog.all')}</option>
+          <option value="">{`${t('catalog.category')}: ${t('catalog.all')}`}</option>
           {categories.map((c) => (
             <option key={c.id} value={c.slug}>
-              {c.name}
+              {`${t('catalog.category')}: ${c.name}`}
             </option>
           ))}
         </Select>
@@ -284,16 +287,15 @@ export function ProductFilter({
             </label>
             <Select
               id="surface-filter"
+              className={FILTER_PILL_CLASS}
               value={activeSurface}
               onChange={(e) => onSurfaceChange(e.target.value)}
               aria-label={t('product.surface')}
             >
-              <option value="">
-                {t('product.surface')}: {t('catalog.all')}
-              </option>
+              <option value="">{`${t('product.surface')}: ${t('catalog.all')}`}</option>
               {surfaces.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {`${t('product.surface')}: ${s}`}
                 </option>
               ))}
             </Select>
@@ -307,16 +309,15 @@ export function ProductFilter({
             </label>
             <Select
               id="thickness-filter"
+              className={FILTER_PILL_CLASS}
               value={activeThickness}
               onChange={(e) => onThicknessChange(e.target.value)}
               aria-label={t('product.thickness')}
             >
-              <option value="">
-                {t('product.thickness')}: {t('catalog.all')}
-              </option>
+              <option value="">{`${t('product.thickness')}: ${t('catalog.all')}`}</option>
               {thicknesses.map((v) => (
                 <option key={v} value={v}>
-                  {v}
+                  {`${t('product.thickness')}: ${v}`}
                 </option>
               ))}
             </Select>
@@ -325,12 +326,13 @@ export function ProductFilter({
 
         {colors.length > 0 && (
           <ColorFilter
+            className={FILTER_PILL_CLASS}
             colors={colors}
             value={activeColor}
             locale={locale}
             onChange={onColorChange}
             ariaLabel={t('product.colors')}
-            allLabel={`${t('product.colors')}: ${t('catalog.all')}`}
+            allLabel={t('catalog.all')}
           />
         )}
 
@@ -339,14 +341,15 @@ export function ProductFilter({
         </label>
         <Select
           id="sort-filter"
+          className={FILTER_PILL_CLASS}
           value={activeSort}
           onChange={(e) => onSortChange(e.target.value)}
           aria-label={t('catalog.sort')}
         >
-          <option value="">{t('catalog.sortNewest')}</option>
-          <option value="name-asc">{t('catalog.sortNameAsc')}</option>
-          <option value="name-desc">{t('catalog.sortNameDesc')}</option>
-          <option value="code-asc">{t('catalog.sortCode')}</option>
+          <option value="">{`${t('catalog.sort')}: ${t('catalog.sortNewest')}`}</option>
+          <option value="name-asc">{`${t('catalog.sort')}: ${t('catalog.sortNameAsc')}`}</option>
+          <option value="name-desc">{`${t('catalog.sort')}: ${t('catalog.sortNameDesc')}`}</option>
+          <option value="code-asc">{`${t('catalog.sort')}: ${t('catalog.sortCode')}`}</option>
         </Select>
       </div>
 
@@ -417,97 +420,76 @@ export function ProductFilter({
               </button>
             </div>
 
-            <div className="grid gap-3">
-              <label className="grid gap-1.5">
-                <span className="text-xs tracking-[0.14em] text-muted uppercase">
-                  {t('catalog.category')}
-                </span>
+            <div className="flex flex-wrap gap-2">
+              <Select
+                value={activeCategory}
+                onChange={(e) => onCategoryChange(e.target.value)}
+                className={FILTER_PILL_CLASS}
+                aria-label={t('catalog.category')}
+              >
+                <option value="">{`${t('catalog.category')}: ${t('catalog.all')}`}</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.slug}>
+                    {`${t('catalog.category')}: ${c.name}`}
+                  </option>
+                ))}
+              </Select>
+
+              {surfaces.length > 0 && (
                 <Select
-                  value={activeCategory}
-                  onChange={(e) => onCategoryChange(e.target.value)}
-                  className="w-full"
+                  value={activeSurface}
+                  onChange={(e) => onSurfaceChange(e.target.value)}
+                  className={FILTER_PILL_CLASS}
+                  aria-label={t('product.surface')}
                 >
-                  <option value="">{t('catalog.all')}</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.slug}>
-                      {c.name}
+                  <option value="">{`${t('product.surface')}: ${t('catalog.all')}`}</option>
+                  {surfaces.map((s) => (
+                    <option key={s} value={s}>
+                      {`${t('product.surface')}: ${s}`}
                     </option>
                   ))}
                 </Select>
-              </label>
-
-              {surfaces.length > 0 && (
-                <label className="grid gap-1.5">
-                  <span className="text-xs tracking-[0.14em] text-muted uppercase">
-                    {t('product.surface')}
-                  </span>
-                  <Select
-                    value={activeSurface}
-                    onChange={(e) => onSurfaceChange(e.target.value)}
-                    className="w-full"
-                  >
-                    <option value="">{t('catalog.all')}</option>
-                    {surfaces.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
               )}
 
               {thicknesses.length > 0 && (
-                <label className="grid gap-1.5">
-                  <span className="text-xs tracking-[0.14em] text-muted uppercase">
-                    {t('product.thickness')}
-                  </span>
-                  <Select
-                    value={activeThickness}
-                    onChange={(e) => onThicknessChange(e.target.value)}
-                    className="w-full"
-                  >
-                    <option value="">{t('catalog.all')}</option>
-                    {thicknesses.map((v) => (
-                      <option key={v} value={v}>
-                        {v}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
+                <Select
+                  value={activeThickness}
+                  onChange={(e) => onThicknessChange(e.target.value)}
+                  className={FILTER_PILL_CLASS}
+                  aria-label={t('product.thickness')}
+                >
+                  <option value="">{`${t('product.thickness')}: ${t('catalog.all')}`}</option>
+                  {thicknesses.map((v) => (
+                    <option key={v} value={v}>
+                      {`${t('product.thickness')}: ${v}`}
+                    </option>
+                  ))}
+                </Select>
               )}
 
               {colors.length > 0 && (
-                <div className="grid gap-1.5">
-                  <span className="text-xs tracking-[0.14em] text-muted uppercase">
-                    {t('product.colors')}
-                  </span>
-                  <ColorFilter
-                    variant="sheet"
-                    colors={colors}
-                    value={activeColor}
-                    locale={locale}
-                    onChange={onColorChange}
-                    ariaLabel={t('product.colors')}
-                    allLabel={t('catalog.all')}
-                  />
-                </div>
+                <ColorFilter
+                  className={FILTER_PILL_CLASS}
+                  colors={colors}
+                  value={activeColor}
+                  locale={locale}
+                  onChange={onColorChange}
+                  ariaLabel={t('product.colors')}
+                  allLabel={t('catalog.all')}
+                />
               )}
 
-              <label className="grid gap-1.5">
-                <span className="text-xs tracking-[0.14em] text-muted uppercase">
-                  {t('catalog.sort')}
-                </span>
-                <Select
-                  value={activeSort}
-                  onChange={(e) => onSortChange(e.target.value)}
-                  className="w-full"
-                >
-                  <option value="">{t('catalog.sortNewest')}</option>
-                  <option value="name-asc">{t('catalog.sortNameAsc')}</option>
-                  <option value="name-desc">{t('catalog.sortNameDesc')}</option>
-                  <option value="code-asc">{t('catalog.sortCode')}</option>
-                </Select>
-              </label>
+              <Select
+                value={activeSort}
+                onChange={(e) => onSortChange(e.target.value)}
+                className={FILTER_PILL_CLASS}
+                aria-label={t('catalog.sort')}
+              >
+                <option value="">{`${t('catalog.sort')}: ${t('catalog.sortNewest')}`}</option>
+                <option value="name-asc">{`${t('catalog.sort')}: ${t('catalog.sortNameAsc')}`}</option>
+                <option value="name-desc">{`${t('catalog.sort')}: ${t('catalog.sortNameDesc')}`}</option>
+                <option value="code-asc">{`${t('catalog.sort')}: ${t('catalog.sortCode')}`}</option>
+              </Select>
             </div>
 
             {/* Sabit alt eylem çubuğu: seçim yaptıktan sonra sonucu görmek

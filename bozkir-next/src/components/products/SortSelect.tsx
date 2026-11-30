@@ -32,14 +32,15 @@ export function SortSelect() {
       </label>
       <Select
         id="sort-filter"
+        className="min-w-[11rem]"
         value={active}
         onChange={(e) => onChange(e.target.value)}
         aria-label={t('catalog.sort')}
       >
-        <option value="">{t('catalog.sortNewest')}</option>
-        <option value="name-asc">{t('catalog.sortNameAsc')}</option>
-        <option value="name-desc">{t('catalog.sortNameDesc')}</option>
-        <option value="code-asc">{t('catalog.sortCode')}</option>
+        <option value="">{`${t('catalog.sort')}: ${t('catalog.sortNewest')}`}</option>
+        <option value="name-asc">{`${t('catalog.sort')}: ${t('catalog.sortNameAsc')}`}</option>
+        <option value="name-desc">{`${t('catalog.sort')}: ${t('catalog.sortNameDesc')}`}</option>
+        <option value="code-asc">{`${t('catalog.sort')}: ${t('catalog.sortCode')}`}</option>
       </Select>
     </>
   );

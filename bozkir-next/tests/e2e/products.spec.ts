@@ -52,7 +52,8 @@ test.describe('Ürünler ve katalog', () => {
     await option.click();
 
     await expect(page).toHaveURL(/renk=/);
-    const removeChip = page.getByRole('button', { name: `Filtreyi kaldır: ${label}` });
+    const colorName = label.replace(/^Renkler:\s*/, '');
+    const removeChip = page.getByRole('button', { name: `Filtreyi kaldır: ${colorName}` });
     await expect(removeChip).toBeVisible();
     await removeChip.click();
     await expect(page).not.toHaveURL(/renk=/);
@@ -80,17 +81,57 @@ test.describe('Ürünler ve katalog', () => {
     expect(Math.abs((await pageScroll()) - beforePage)).toBeLessThan(4);
   });
 
-  test('mobilde renk filtresi swatch ızgara olarak açılır', async ({ page, isMobile }) => {
+  test('filtreler masaüstü ve mobilde aynı görünümlü tek satır pill’lerdir', async ({
+    page,
+    isMobile,
+  }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoWithRetry(page, '/tr/urunler');
+    if (isMobile) await page.getByRole('button', { name: /Filtre/ }).click();
+    const scope = isMobile ? page.locator('[role="dialog"]') : page;
+
+    const expected: [string, string][] = [
+      ['#category-filter', 'Kategori: Tümü'],
+      ['#surface-filter', 'Yüzey: Tümü'],
+      ['#thickness-filter', 'Kalınlık: Tümü'],
+      ['#sort-filter', 'Sırala: En yeni'],
+    ];
+    for (const [selector, text] of expected) {
+      const control = scope.locator(selector);
+      if ((await control.count()) === 0) continue;
+      await expect(control).toBeVisible();
+      expect(
+        await control.evaluate(
+          (el) => (el as HTMLSelectElement).options[(el as HTMLSelectElement).selectedIndex]?.text,
+        ),
+      ).toBe(text);
+      expect(await control.evaluate((el) => el.getBoundingClientRect().height)).toBe(44);
+      expect(
+        await control.evaluate((el) => parseFloat(getComputedStyle(el).borderRadius)),
+      ).toBeGreaterThan(20);
+    }
+
+    const color = page.getByRole('button', { name: 'Renkler' });
+    await expect(color).toBeVisible();
+    expect((await color.textContent())?.trim()).toBe('Renkler: Tümü');
+    expect(await color.locator('span[style*="background-color"]').count()).toBe(0);
+    expect(await color.evaluate((el) => el.getBoundingClientRect().height)).toBe(44);
+    expect(
+      await color.evaluate((el) => parseFloat(getComputedStyle(el).borderRadius)),
+    ).toBeGreaterThan(20);
+    expect(await page.getByRole('group', { name: 'Renkler' }).count()).toBe(0);
+  });
+
+  test('mobilde renk filtresi aynı pill’den seçilir', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'Yalnızca mobil projede çalışır');
     await gotoWithRetry(page, '/tr/urunler');
     await page.getByRole('button', { name: /Filtre/ }).click();
 
-    const group = page.getByRole('group', { name: 'Renkler' });
-    await expect(group).toBeVisible();
-    const swatches = group.getByRole('button');
-    expect(await swatches.count()).toBeGreaterThan(1);
-
-    await swatches.nth(1).click();
+    await page.getByRole('button', { name: 'Renkler' }).click();
+    const panel = page.getByRole('listbox', { name: 'Renkler' });
+    await expect(panel).toBeVisible();
+    expect(await panel.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('6px');
+    await panel.getByRole('option').nth(1).click();
     await expect(page).toHaveURL(/renk=/);
   });
 
