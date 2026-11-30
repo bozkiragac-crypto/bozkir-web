@@ -29,6 +29,48 @@ test.describe('Ürünler ve katalog', () => {
     await expect(page.locator('a[href*="/tr/urunler/"]').first()).toBeVisible();
   });
 
+  test("renk filtresi aşağı açılır ve seçim URL'e yansır", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoWithRetry(page, '/tr/urunler');
+
+    const trigger = page.getByRole('button', { name: 'Renkler' });
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+
+    const panel = page.getByRole('listbox', { name: 'Renkler' });
+    await expect(panel).toBeVisible();
+    const triggerBox = await trigger.boundingBox();
+    const panelBox = await panel.boundingBox();
+    expect(triggerBox).not.toBeNull();
+    expect(panelBox).not.toBeNull();
+    expect(panelBox!.y).toBeGreaterThan(triggerBox!.y + triggerBox!.height);
+
+    const option = panel.getByRole('option').nth(1);
+    const label = (await option.textContent())?.trim() ?? '';
+    expect(label).not.toBe('');
+    await option.click();
+
+    await expect(page).toHaveURL(/renk=/);
+    const removeChip = page.getByRole('button', { name: `Filtreyi kaldır: ${label}` });
+    await expect(removeChip).toBeVisible();
+    await removeChip.click();
+    await expect(page).not.toHaveURL(/renk=/);
+  });
+
+  test('mobilde renk filtresi swatch ızgara olarak açılır', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Yalnızca mobil projede çalışır');
+    await gotoWithRetry(page, '/tr/urunler');
+    await page.getByRole('button', { name: /Filtre/ }).click();
+
+    const group = page.getByRole('group', { name: 'Renkler' });
+    await expect(group).toBeVisible();
+    const swatches = group.getByRole('button');
+    expect(await swatches.count()).toBeGreaterThan(1);
+
+    await swatches.nth(1).click();
+    await expect(page).toHaveURL(/renk=/);
+  });
+
   test('ürün detay sayfası ve teklif CTA', async ({ page }) => {
     await gotoWithRetry(page, '/tr/urunler');
     const firstProduct = page.locator('main a[href*="/tr/urunler/"]').first();

@@ -49,23 +49,22 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
 
   // Mobil: kaydırmalı (swipe) galeri.
   const mobileRef = useRef<HTMLDivElement>(null);
-  // Yumuşak kaydırma sırasında ara `scroll` olayları aktif görseli geri yazmasın.
+  // Programatik kaydırmadan sonra gelen eski `scroll` olayları aktif görseli
+  // geri yazmasın; gerçek kullanıcı etkileşimi kilidi açar.
   const scrollTarget = useRef<number | null>(null);
+  const unlockScroll = () => {
+    scrollTarget.current = null;
+  };
   const onMobileScroll = () => {
     const el = mobileRef.current;
-    if (!el) return;
+    if (!el || scrollTarget.current !== null) return;
     const idx = Math.round(el.scrollLeft / el.clientWidth);
-    if (scrollTarget.current !== null) {
-      if (idx !== scrollTarget.current) return;
-      scrollTarget.current = null;
-    }
     setActive((p) => (p === idx ? p : idx));
   };
   const scrollToSlide = (i: number) => {
     const el = mobileRef.current;
     if (!el) return;
     scrollTarget.current = i;
-    if (Math.round(el.scrollLeft / el.clientWidth) === i) scrollTarget.current = null;
     el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
   };
 
@@ -77,7 +76,6 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
     const el = mobileRef.current;
     if (el && el.clientWidth > 0) {
       scrollTarget.current = next;
-      if (Math.round(el.scrollLeft / el.clientWidth) === next) scrollTarget.current = null;
       el.scrollTo({ left: next * el.clientWidth, behavior: 'smooth' });
     }
   };
@@ -111,6 +109,8 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
           <div
             ref={mobileRef}
             onScroll={onMobileScroll}
+            onPointerDown={unlockScroll}
+            onWheel={unlockScroll}
             className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {images.map((url, i) => (

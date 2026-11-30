@@ -67,6 +67,16 @@ test.describe('Vitrin, galeri ve gezinme iyileştirmeleri', () => {
     await next.click();
     await expect(current()).toHaveAttribute('aria-label', /^2 \//);
 
+    // Yumuşak kaydırma hedefe ulaşsın; eski olay taklidi böylece gerçek yarışı kurar.
+    const trackIndex = () =>
+      page.evaluate(() => {
+        const track = Array.from(document.querySelectorAll('button[aria-label^="1 /"]'))
+          .map((slide) => slide.parentElement as HTMLElement | null)
+          .find((el) => el && el.clientWidth > 0 && el.scrollWidth > el.clientWidth);
+        return track ? Math.round(track.scrollLeft / track.clientWidth) : null;
+      });
+    await expect.poll(async () => (await trackIndex()) ?? 1).toBe(1);
+
     // Yumuşak kaydırma sırasında geç gelen eski scroll olayını taklit et.
     await page.evaluate(() => {
       const track = Array.from(document.querySelectorAll('button[aria-label^="1 /"]'))

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Search, X, SlidersHorizontal } from 'lucide-react';
 import type { Category } from '@/types/category';
 import { Select } from '@/components/ui/Select';
+import { ColorFilter } from '@/components/products/ColorFilter';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { track } from '@/lib/analytics';
 import { useDictionary } from '@/i18n/DictionaryProvider';
@@ -57,7 +58,8 @@ export function ProductFilter({
     try {
       const raw = localStorage.getItem('bozkir-search-recent');
       const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-      if (Array.isArray(parsed)) setRecent(parsed.filter((v): v is string => typeof v === 'string').slice(0, 5));
+      if (Array.isArray(parsed))
+        setRecent(parsed.filter((v): v is string => typeof v === 'string').slice(0, 5));
     } catch {
       // ignore
     }
@@ -69,8 +71,13 @@ export function ProductFilter({
     try {
       const raw = localStorage.getItem('bozkir-search-recent');
       const prev = raw ? (JSON.parse(raw) as unknown) : [];
-      const list = Array.isArray(prev) ? prev.filter((x): x is string => typeof x === 'string') : [];
-      const next = [v, ...list.filter((x) => x.toLocaleLowerCase('tr') !== v.toLocaleLowerCase('tr'))].slice(0, 5);
+      const list = Array.isArray(prev)
+        ? prev.filter((x): x is string => typeof x === 'string')
+        : [];
+      const next = [
+        v,
+        ...list.filter((x) => x.toLocaleLowerCase('tr') !== v.toLocaleLowerCase('tr')),
+      ].slice(0, 5);
       localStorage.setItem('bozkir-search-recent', JSON.stringify(next));
       setRecent(next);
     } catch {
@@ -317,26 +324,14 @@ export function ProductFilter({
         )}
 
         {colors.length > 0 && (
-          <>
-            <label className="sr-only" htmlFor="color-filter">
-              {t('product.colors')}
-            </label>
-            <Select
-              id="color-filter"
-              value={activeColor}
-              onChange={(e) => onColorChange(e.target.value)}
-              aria-label={t('product.colors')}
-            >
-              <option value="">
-                {t('product.colors')}: {t('catalog.all')}
-              </option>
-              {colors.map((v) => (
-                <option key={v} value={v}>
-                  {localizeColor(v, locale)}
-                </option>
-              ))}
-            </Select>
-          </>
+          <ColorFilter
+            colors={colors}
+            value={activeColor}
+            locale={locale}
+            onChange={onColorChange}
+            ariaLabel={t('product.colors')}
+            allLabel={`${t('product.colors')}: ${t('catalog.all')}`}
+          />
         )}
 
         <label className="sr-only" htmlFor="sort-filter">
@@ -482,23 +477,20 @@ export function ProductFilter({
               )}
 
               {colors.length > 0 && (
-                <label className="grid gap-1.5">
+                <div className="grid gap-1.5">
                   <span className="text-xs tracking-[0.14em] text-muted uppercase">
                     {t('product.colors')}
                   </span>
-                  <Select
+                  <ColorFilter
+                    variant="sheet"
+                    colors={colors}
                     value={activeColor}
-                    onChange={(e) => onColorChange(e.target.value)}
-                    className="w-full"
-                  >
-                    <option value="">{t('catalog.all')}</option>
-                    {colors.map((v) => (
-                      <option key={v} value={v}>
-                        {localizeColor(v, locale)}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
+                    locale={locale}
+                    onChange={onColorChange}
+                    ariaLabel={t('product.colors')}
+                    allLabel={t('catalog.all')}
+                  />
+                </div>
               )}
 
               <label className="grid gap-1.5">

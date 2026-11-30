@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { positionDropdown, type DropdownPlacement } from '@/lib/dropdown-placement';
 
 /** SSR'da `useLayoutEffect` uyarısını önlemek için izomorfik sürüm. */
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -19,10 +20,10 @@ export interface DropdownOption {
  * Yumuşak köşeli, özel açılır seçici (native `<select>` yerine).
  *
  * Liste, kırpılmayı önlemek için `document.body`'ye **portal** edilir ve
- * `position: fixed` ile tetikleyicinin altına/üstüne konumlanır (yer yoksa
- * yukarı açılır). Böylece `overflow` konteynerleri (tablo sarmalayıcıları vb.)
- * listeyi kesmez; kaydırma gerekmez. Klavye (ok/Enter/Esc) ve dış tıklama
- * ile kapanma desteklenir.
+ * `position: fixed` ile tetikleyicinin altına/üstüne konumlanır. `placement`
+ * `auto` (varsayılan: aşağı, yer yoksa yukarı), `bottom` veya `top` olabilir.
+ * Böylece `overflow` konteynerleri listeyi kesmez; kaydırma gerekmez. Klavye
+ * (ok/Enter/Esc) ve dış tıklama ile kapanma desteklenir.
  */
 export function Dropdown({
   value,
@@ -33,6 +34,8 @@ export function Dropdown({
   align = 'end',
   size = 'md',
   triggerClassName,
+  placement = 'auto',
+  previewDots,
   disabled = false,
 }: {
   value: string;
@@ -43,11 +46,19 @@ export function Dropdown({
   align?: 'start' | 'end';
   size?: 'sm' | 'md';
   triggerClassName?: string;
+  placement?: DropdownPlacement;
+  /** Tetikleyicide önizleme için renk noktaları (ör. aktif renk/facet'ler). */
+  previewDots?: string[];
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [pos, setPos] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    openUp: boolean;
+  } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const listId = useId();
@@ -59,17 +70,15 @@ export function Dropdown({
   const update = useCallback(() => {
     const el = triggerRef.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    const gap = 8;
     const estH = listRef.current?.offsetHeight || Math.min(options.length * 40 + 8, 320);
-    const spaceBelow = window.innerHeight - r.bottom - gap;
-    const openUp = spaceBelow < estH && r.top - gap > spaceBelow;
-    const width = Math.max(r.width, 192);
-    let left = align === 'start' ? r.left : r.right - width;
-    left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
-    const top = openUp ? Math.max(gap, r.top - estH - gap) : r.bottom + gap;
-    setPos({ top, left, width });
-  }, [align, options.length]);
+    const next = positionDropdown(
+      el.getBoundingClientRect(),
+      estH,
+      { width: window.innerWidth, height: window.innerHeight },
+      { align, placement },
+    );
+    setPos(next);
+  }, [align, options.length, placement]);
 
   useIsoLayoutEffect(() => {
     if (!open) return;
@@ -151,13 +160,30 @@ export function Dropdown({
         )}
       >
         <span className="flex min-w-0 items-center gap-2">
-          {selected?.dot && (
+          {previewDots && previewDots.length > 0 ? (
+            <>
+              <span className="flex flex-none -space-x-1.5" aria-hidden>
+                {previewDots.slice(0, 3).map((dot, i) => (
+                  <span
+                    key={`${dot}-${i}`}
+                    className="h-3 w-3 rounded-full border border-black/10 ring-2 ring-surface"
+                    style={{ backgroundColor: dot }}
+                  />
+                ))}
+              </span>
+              {previewDots.length > 3 && (
+                <span className="numerals flex-none text-[0.7rem] text-muted">
+                  +{previewDots.length - 3}
+                </span>
+              )}
+            </>
+          ) : selected?.dot ? (
             <span
               className="h-3 w-3 flex-none rounded-full border border-black/10"
               style={{ backgroundColor: selected.dot }}
               aria-hidden
             />
-          )}
+          ) : null}
           <span className="truncate">{selected?.label}</span>
         </span>
         <ChevronDown
@@ -179,8 +205,14 @@ export function Dropdown({
             id={listId}
             role="listbox"
             aria-label={ariaLabel}
-            style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width }}
-            className="z-[300] max-h-[min(20rem,60vh)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-1 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.35)]"
+            style={{
+              position: 'fixed',
+              top: pos.top,
+              left: pos.left,
+              width: pos.width,
+              transformOrigin: pos.openUp ? 'bottom center' : 'top center',
+            }}
+            className="dropdown-panel z-[300] max-h-[min(20rem,60vh)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-1 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.03]"
           >
             {options.map((opt, i) => {
               const isSelected = opt.value === value;
