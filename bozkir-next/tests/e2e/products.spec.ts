@@ -88,38 +88,55 @@ test.describe('Ürünler ve katalog', () => {
     if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
     await gotoWithRetry(page, '/tr/urunler');
     if (isMobile) await page.getByRole('button', { name: /Filtre/ }).click();
-    const scope = isMobile ? page.locator('[role="dialog"]') : page;
 
     const expected: [string, string][] = [
-      ['#category-filter', 'Kategori: Tümü'],
-      ['#surface-filter', 'Yüzey: Tümü'],
-      ['#thickness-filter', 'Kalınlık: Tümü'],
-      ['#sort-filter', 'Sırala: En yeni'],
+      ['Kategori', 'Kategori: Tümü'],
+      ['Yüzey', 'Yüzey: Tümü'],
+      ['Kalınlık', 'Kalınlık: Tümü'],
+      ['Sırala', 'Sırala: En yeni'],
+      ['Renkler', 'Renkler: Tümü'],
     ];
-    for (const [selector, text] of expected) {
-      const control = scope.locator(selector);
+    for (const [label, text] of expected) {
+      const control = page.getByRole('button', { name: label, exact: true });
       if ((await control.count()) === 0) continue;
       await expect(control).toBeVisible();
-      expect(
-        await control.evaluate(
-          (el) => (el as HTMLSelectElement).options[(el as HTMLSelectElement).selectedIndex]?.text,
-        ),
-      ).toBe(text);
+      expect((await control.textContent())?.trim()).toBe(text);
       expect(await control.evaluate((el) => el.getBoundingClientRect().height)).toBe(44);
       expect(
         await control.evaluate((el) => parseFloat(getComputedStyle(el).borderRadius)),
       ).toBeGreaterThan(20);
     }
 
-    const color = page.getByRole('button', { name: 'Renkler' });
-    await expect(color).toBeVisible();
-    expect((await color.textContent())?.trim()).toBe('Renkler: Tümü');
-    expect(await color.locator('span[style*="background-color"]').count()).toBe(0);
-    expect(await color.evaluate((el) => el.getBoundingClientRect().height)).toBe(44);
     expect(
-      await color.evaluate((el) => parseFloat(getComputedStyle(el).borderRadius)),
-    ).toBeGreaterThan(20);
+      await page.getByRole('button', { name: 'Kategori', exact: true }).count(),
+    ).toBeGreaterThan(0);
+    expect(await page.getByRole('button', { name: 'Sırala', exact: true }).count()).toBeGreaterThan(
+      0,
+    );
+    const color = page.getByRole('button', { name: 'Renkler', exact: true });
+    expect(await color.locator('span[style*="background-color"]').count()).toBe(0);
     expect(await page.getByRole('group', { name: 'Renkler' }).count()).toBe(0);
+  });
+
+  test('tüm filtre panellerinin köşesi 6px’dir', async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoWithRetry(page, '/tr/urunler');
+    if (isMobile) await page.getByRole('button', { name: /Filtre/ }).click();
+
+    let checked = 0;
+    for (const label of ['Kategori', 'Yüzey', 'Kalınlık', 'Sırala', 'Renkler']) {
+      const trigger = page.getByRole('button', { name: label, exact: true });
+      if ((await trigger.count()) === 0) continue;
+      checked += 1;
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+      const panel = page.getByRole('listbox', { name: label, exact: true });
+      await expect(panel).toBeVisible();
+      expect(await panel.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('6px');
+      await trigger.click();
+      await expect(panel).toBeHidden();
+    }
+    expect(checked).toBeGreaterThanOrEqual(3);
   });
 
   test('mobilde renk filtresi aynı pill’den seçilir', async ({ page, isMobile }) => {

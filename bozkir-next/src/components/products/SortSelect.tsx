@@ -2,7 +2,7 @@
 
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useDictionary } from '@/i18n/DictionaryProvider';
-import { Select } from '@/components/ui/Select';
+import { Dropdown } from '@/components/ui/Dropdown';
 import { track } from '@/lib/analytics';
 
 /** URL ile senkron sıralama seçici (`sirala`); sayfalamayı sıfırlar. */
@@ -26,22 +26,19 @@ export function SortSelect() {
   }
 
   return (
-    <>
-      <label className="sr-only" htmlFor="sort-filter">
-        {t('catalog.sort')}
-      </label>
-      <Select
-        id="sort-filter"
-        className="min-w-[11rem]"
-        value={active}
-        onChange={(e) => onChange(e.target.value)}
-        aria-label={t('catalog.sort')}
-      >
-        <option value="">{`${t('catalog.sort')}: ${t('catalog.sortNewest')}`}</option>
-        <option value="name-asc">{`${t('catalog.sort')}: ${t('catalog.sortNameAsc')}`}</option>
-        <option value="name-desc">{`${t('catalog.sort')}: ${t('catalog.sortNameDesc')}`}</option>
-        <option value="code-asc">{`${t('catalog.sort')}: ${t('catalog.sortCode')}`}</option>
-      </Select>
-    </>
+    <Dropdown
+      className="min-w-[11rem]"
+      align="start"
+      ariaLabel={t('catalog.sort')}
+      panelClassName="rounded-[6px]"
+      value={active}
+      onChange={onChange}
+      options={[
+        { value: '', label: `${t('catalog.sort')}: ${t('catalog.sortNewest')}` },
+        { value: 'name-asc', label: `${t('catalog.sort')}: ${t('catalog.sortNameAsc')}` },
+        { value: 'name-desc', label: `${t('catalog.sort')}: ${t('catalog.sortNameDesc')}` },
+        { value: 'code-asc', label: `${t('catalog.sort')}: ${t('catalog.sortCode')}` },
+      ]}
+    />
   );
 }

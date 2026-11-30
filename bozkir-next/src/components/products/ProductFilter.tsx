@@ -4,7 +4,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Search, X, SlidersHorizontal } from 'lucide-react';
 import type { Category } from '@/types/category';
-import { Select } from '@/components/ui/Select';
+import { Dropdown } from '@/components/ui/Dropdown';
 import { ColorFilter } from '@/components/products/ColorFilter';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { track } from '@/lib/analytics';
@@ -262,66 +262,50 @@ export function ProductFilter({
 
       {/* Masaüstü: satır içi kontroller */}
       <div className="hidden flex-wrap items-center gap-3 lg:flex">
-        <label className="sr-only" htmlFor="category-filter">
-          {t('catalog.category')}
-        </label>
-        <Select
-          id="category-filter"
+        <Dropdown
           className={FILTER_PILL_CLASS}
+          align="start"
+          ariaLabel={t('catalog.category')}
+          panelClassName="rounded-[6px]"
           value={activeCategory}
-          onChange={(e) => onCategoryChange(e.target.value)}
-          aria-label={t('catalog.category')}
-        >
-          <option value="">{`${t('catalog.category')}: ${t('catalog.all')}`}</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.slug}>
-              {`${t('catalog.category')}: ${c.name}`}
-            </option>
-          ))}
-        </Select>
+          onChange={onCategoryChange}
+          options={[
+            { value: '', label: `${t('catalog.category')}: ${t('catalog.all')}` },
+            ...categories.map((c) => ({
+              value: c.slug,
+              label: `${t('catalog.category')}: ${c.name}`,
+            })),
+          ]}
+        />
 
         {surfaces.length > 0 && (
-          <>
-            <label className="sr-only" htmlFor="surface-filter">
-              {t('product.surface')}
-            </label>
-            <Select
-              id="surface-filter"
-              className={FILTER_PILL_CLASS}
-              value={activeSurface}
-              onChange={(e) => onSurfaceChange(e.target.value)}
-              aria-label={t('product.surface')}
-            >
-              <option value="">{`${t('product.surface')}: ${t('catalog.all')}`}</option>
-              {surfaces.map((s) => (
-                <option key={s} value={s}>
-                  {`${t('product.surface')}: ${s}`}
-                </option>
-              ))}
-            </Select>
-          </>
+          <Dropdown
+            className={FILTER_PILL_CLASS}
+            align="start"
+            ariaLabel={t('product.surface')}
+            panelClassName="rounded-[6px]"
+            value={activeSurface}
+            onChange={onSurfaceChange}
+            options={[
+              { value: '', label: `${t('product.surface')}: ${t('catalog.all')}` },
+              ...surfaces.map((s) => ({ value: s, label: `${t('product.surface')}: ${s}` })),
+            ]}
+          />
         )}
 
         {thicknesses.length > 0 && (
-          <>
-            <label className="sr-only" htmlFor="thickness-filter">
-              {t('product.thickness')}
-            </label>
-            <Select
-              id="thickness-filter"
-              className={FILTER_PILL_CLASS}
-              value={activeThickness}
-              onChange={(e) => onThicknessChange(e.target.value)}
-              aria-label={t('product.thickness')}
-            >
-              <option value="">{`${t('product.thickness')}: ${t('catalog.all')}`}</option>
-              {thicknesses.map((v) => (
-                <option key={v} value={v}>
-                  {`${t('product.thickness')}: ${v}`}
-                </option>
-              ))}
-            </Select>
-          </>
+          <Dropdown
+            className={FILTER_PILL_CLASS}
+            align="start"
+            ariaLabel={t('product.thickness')}
+            panelClassName="rounded-[6px]"
+            value={activeThickness}
+            onChange={onThicknessChange}
+            options={[
+              { value: '', label: `${t('product.thickness')}: ${t('catalog.all')}` },
+              ...thicknesses.map((v) => ({ value: v, label: `${t('product.thickness')}: ${v}` })),
+            ]}
+          />
         )}
 
         {colors.length > 0 && (
@@ -336,21 +320,20 @@ export function ProductFilter({
           />
         )}
 
-        <label className="sr-only" htmlFor="sort-filter">
-          {t('catalog.sort')}
-        </label>
-        <Select
-          id="sort-filter"
+        <Dropdown
           className={FILTER_PILL_CLASS}
+          align="start"
+          ariaLabel={t('catalog.sort')}
+          panelClassName="rounded-[6px]"
           value={activeSort}
-          onChange={(e) => onSortChange(e.target.value)}
-          aria-label={t('catalog.sort')}
-        >
-          <option value="">{`${t('catalog.sort')}: ${t('catalog.sortNewest')}`}</option>
-          <option value="name-asc">{`${t('catalog.sort')}: ${t('catalog.sortNameAsc')}`}</option>
-          <option value="name-desc">{`${t('catalog.sort')}: ${t('catalog.sortNameDesc')}`}</option>
-          <option value="code-asc">{`${t('catalog.sort')}: ${t('catalog.sortCode')}`}</option>
-        </Select>
+          onChange={onSortChange}
+          options={[
+            { value: '', label: `${t('catalog.sort')}: ${t('catalog.sortNewest')}` },
+            { value: 'name-asc', label: `${t('catalog.sort')}: ${t('catalog.sortNameAsc')}` },
+            { value: 'name-desc', label: `${t('catalog.sort')}: ${t('catalog.sortNameDesc')}` },
+            { value: 'code-asc', label: `${t('catalog.sort')}: ${t('catalog.sortCode')}` },
+          ]}
+        />
       </div>
 
       {chips.length > 0 && (
@@ -421,50 +404,53 @@ export function ProductFilter({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Select
-                value={activeCategory}
-                onChange={(e) => onCategoryChange(e.target.value)}
+              <Dropdown
                 className={FILTER_PILL_CLASS}
-                aria-label={t('catalog.category')}
-              >
-                <option value="">{`${t('catalog.category')}: ${t('catalog.all')}`}</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.slug}>
-                    {`${t('catalog.category')}: ${c.name}`}
-                  </option>
-                ))}
-              </Select>
+                align="start"
+                ariaLabel={t('catalog.category')}
+                panelClassName="rounded-[6px]"
+                value={activeCategory}
+                onChange={onCategoryChange}
+                options={[
+                  { value: '', label: `${t('catalog.category')}: ${t('catalog.all')}` },
+                  ...categories.map((c) => ({
+                    value: c.slug,
+                    label: `${t('catalog.category')}: ${c.name}`,
+                  })),
+                ]}
+              />
 
               {surfaces.length > 0 && (
-                <Select
-                  value={activeSurface}
-                  onChange={(e) => onSurfaceChange(e.target.value)}
+                <Dropdown
                   className={FILTER_PILL_CLASS}
-                  aria-label={t('product.surface')}
-                >
-                  <option value="">{`${t('product.surface')}: ${t('catalog.all')}`}</option>
-                  {surfaces.map((s) => (
-                    <option key={s} value={s}>
-                      {`${t('product.surface')}: ${s}`}
-                    </option>
-                  ))}
-                </Select>
+                  align="start"
+                  ariaLabel={t('product.surface')}
+                  panelClassName="rounded-[6px]"
+                  value={activeSurface}
+                  onChange={onSurfaceChange}
+                  options={[
+                    { value: '', label: `${t('product.surface')}: ${t('catalog.all')}` },
+                    ...surfaces.map((s) => ({ value: s, label: `${t('product.surface')}: ${s}` })),
+                  ]}
+                />
               )}
 
               {thicknesses.length > 0 && (
-                <Select
-                  value={activeThickness}
-                  onChange={(e) => onThicknessChange(e.target.value)}
+                <Dropdown
                   className={FILTER_PILL_CLASS}
-                  aria-label={t('product.thickness')}
-                >
-                  <option value="">{`${t('product.thickness')}: ${t('catalog.all')}`}</option>
-                  {thicknesses.map((v) => (
-                    <option key={v} value={v}>
-                      {`${t('product.thickness')}: ${v}`}
-                    </option>
-                  ))}
-                </Select>
+                  align="start"
+                  ariaLabel={t('product.thickness')}
+                  panelClassName="rounded-[6px]"
+                  value={activeThickness}
+                  onChange={onThicknessChange}
+                  options={[
+                    { value: '', label: `${t('product.thickness')}: ${t('catalog.all')}` },
+                    ...thicknesses.map((v) => ({
+                      value: v,
+                      label: `${t('product.thickness')}: ${v}`,
+                    })),
+                  ]}
+                />
               )}
 
               {colors.length > 0 && (
@@ -479,17 +465,26 @@ export function ProductFilter({
                 />
               )}
 
-              <Select
-                value={activeSort}
-                onChange={(e) => onSortChange(e.target.value)}
+              <Dropdown
                 className={FILTER_PILL_CLASS}
-                aria-label={t('catalog.sort')}
-              >
-                <option value="">{`${t('catalog.sort')}: ${t('catalog.sortNewest')}`}</option>
-                <option value="name-asc">{`${t('catalog.sort')}: ${t('catalog.sortNameAsc')}`}</option>
-                <option value="name-desc">{`${t('catalog.sort')}: ${t('catalog.sortNameDesc')}`}</option>
-                <option value="code-asc">{`${t('catalog.sort')}: ${t('catalog.sortCode')}`}</option>
-              </Select>
+                align="start"
+                ariaLabel={t('catalog.sort')}
+                panelClassName="rounded-[6px]"
+                value={activeSort}
+                onChange={onSortChange}
+                options={[
+                  { value: '', label: `${t('catalog.sort')}: ${t('catalog.sortNewest')}` },
+                  {
+                    value: 'name-asc',
+                    label: `${t('catalog.sort')}: ${t('catalog.sortNameAsc')}`,
+                  },
+                  {
+                    value: 'name-desc',
+                    label: `${t('catalog.sort')}: ${t('catalog.sortNameDesc')}`,
+                  },
+                  { value: 'code-asc', label: `${t('catalog.sort')}: ${t('catalog.sortCode')}` },
+                ]}
+              />
             </div>
 
             {/* Sabit alt eylem çubuğu: seçim yaptıktan sonra sonucu görmek

@@ -6,26 +6,30 @@ test.use({ reducedMotion: 'reduce' });
 test.describe('İyileştirmeler: sıralama, boş durum, güvenlik başlıkları', () => {
   test('ürünler: sıralama seçici URL günceller ve sonuç döner', async ({ page, isMobile }) => {
     await gotoWithRetry(page, '/tr/urunler');
-    let sort = page.locator('#sort-filter');
     if (isMobile) {
       await page.locator('button[aria-controls="product-filter-sheet"]').click();
-      sort = page.locator('#product-filter-sheet').getByRole('combobox', { name: 'Sırala' });
     }
+    const sort = page.getByRole('button', { name: 'Sırala', exact: true });
     await expect(sort).toBeVisible();
-    await sort.selectOption('name-asc');
+    await sort.click();
+    await page.getByRole('option', { name: 'Sırala: İsim (A → Z)' }).click();
     await expect(page).toHaveURL(/sirala=name-asc/);
     await expect(page.locator('a[href*="/tr/urunler/"]').first()).toBeVisible();
   });
 
   test('ürünler: filtre değişince sayfalama sıfırlanır', async ({ page, isMobile }) => {
     await gotoWithRetry(page, '/tr/urunler?q=lak&sayfa=2');
-    let category = page.locator('#category-filter');
     if (isMobile) {
       await page.locator('button[aria-controls="product-filter-sheet"]').click();
-      category = page.locator('#product-filter-sheet').getByRole('combobox', { name: 'Kategori' });
     }
+    const category = page.getByRole('button', { name: 'Kategori', exact: true });
     await expect(category).toBeVisible();
-    await category.selectOption({ index: 1 });
+    await category.click();
+    await page
+      .getByRole('listbox', { name: 'Kategori', exact: true })
+      .getByRole('option')
+      .nth(1)
+      .click();
     await expect(page).toHaveURL(/kategori=/, { timeout: 15_000 });
     await expect(page).not.toHaveURL(/sayfa=/);
   });
@@ -99,9 +103,10 @@ test.describe('İyileştirmeler: sıralama, boş durum, güvenlik başlıkları'
 
   test('kategori sayfasında sıralama seçici çalışır', async ({ page }) => {
     await gotoWithRetry(page, '/tr/kategoriler/mdflam');
-    const sort = page.locator('#sort-filter');
+    const sort = page.getByRole('button', { name: 'Sırala', exact: true });
     await expect(sort).toBeVisible();
-    await sort.selectOption('name-asc');
+    await sort.click();
+    await page.getByRole('option', { name: 'Sırala: İsim (A → Z)' }).click();
     await expect(page).toHaveURL(/sirala=name-asc/);
   });
 
