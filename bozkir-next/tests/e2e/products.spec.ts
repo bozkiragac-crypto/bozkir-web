@@ -57,6 +57,28 @@ test.describe('Ürünler ve katalog', () => {
     await expect(page).not.toHaveURL(/renk=/);
   });
 
+  test('renk listesi tekerlekle kendi içinde kaydırılır, sayfayı kaydırmaz', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoWithRetry(page, '/tr/urunler');
+    await page.getByRole('button', { name: 'Renkler' }).click();
+    const panel = page.getByRole('listbox', { name: 'Renkler' });
+    await expect(panel).toBeVisible();
+
+    const box = await panel.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + 40);
+    await page.waitForTimeout(300);
+
+    const panelScroll = () => panel.evaluate((el) => el.scrollTop);
+    const pageScroll = () => page.evaluate(() => window.scrollY);
+    const beforePage = await pageScroll();
+    expect(await panelScroll()).toBe(0);
+
+    await page.mouse.wheel(0, 300);
+    await expect.poll(panelScroll).toBeGreaterThan(0);
+    expect(Math.abs((await pageScroll()) - beforePage)).toBeLessThan(4);
+  });
+
   test('mobilde renk filtresi swatch ızgara olarak açılır', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'Yalnızca mobil projede çalışır');
     await gotoWithRetry(page, '/tr/urunler');

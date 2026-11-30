@@ -205,6 +205,7 @@ export function Dropdown({
             id={listId}
             role="listbox"
             aria-label={ariaLabel}
+            data-lenis-prevent
             style={{
               position: 'fixed',
               top: pos.top,
