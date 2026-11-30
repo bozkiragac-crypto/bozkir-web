@@ -4,6 +4,9 @@
 # Gece 03:00 — tam yedek + off-site (ikinci VPS) + bildirim
 0 3 * * * cd /opt/bozkir-web/bozkir-next && ./scripts/backup-cron.sh
 
+# Gece 03:20 — WAL arşivi budama (14 günden eski segmentler; yedekten sonra)
+20 3 * * * cd /opt/bozkir-web/bozkir-next && ./scripts/prune-wal.sh >> backups/logs/wal-prune.log 2>&1
+
 # Ayda bir (1. gün 04:30) — restore tatbikatı (geçici DB'ye geri yükleme)
 30 4 1 * * cd /opt/bozkir-web/bozkir-next && ./scripts/verify-backup.sh >> backups/logs/verify.log 2>&1
 
