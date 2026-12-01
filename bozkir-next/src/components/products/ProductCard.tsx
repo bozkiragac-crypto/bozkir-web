@@ -1,15 +1,26 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { LocaleLink as Link } from '@/components/ui/LocaleLink';
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, Eye, MoreHorizontal } from 'lucide-react';
 import { SmartImage } from '@/components/ui/SmartImage';
 import { ImagePlaceholder } from '@/components/ui/ImagePlaceholder';
 import { CompareButton, FavoriteButton } from '@/components/products/WishButtons';
-import { ProductQuickView } from '@/components/products/ProductQuickView';
 import type { Product } from '@/types/product';
 import { cn, cssColor } from '@/lib/utils';
 import { useDictionary } from '@/i18n/DictionaryProvider';
+
+const ProductQuickView = dynamic(
+  () => import('@/components/products/ProductQuickView').then((m) => m.ProductQuickView),
+  { ssr: false },
+);
+
+let quickViewPreload: Promise<unknown> | null = null;
+function preloadQuickView() {
+  if (!quickViewPreload) quickViewPreload = import('@/components/products/ProductQuickView');
+  return quickViewPreload;
+}
 
 export function ProductCard({
   product,
@@ -44,8 +55,9 @@ export function ProductCard({
   const colorChips = (product.colors ?? []).filter(
     (c, i, arr) =>
       c.trim().toLocaleLowerCase('tr') !== nameKey &&
-      arr.findIndex((x) => x.trim().toLocaleLowerCase('tr') === c.trim().toLocaleLowerCase('tr')) ===
-        i,
+      arr.findIndex(
+        (x) => x.trim().toLocaleLowerCase('tr') === c.trim().toLocaleLowerCase('tr'),
+      ) === i,
   );
   const meta = [
     product.category,
@@ -70,9 +82,15 @@ export function ProductCard({
       <Link
         href={`/urunler/${product.slug}`}
         className="block transition-transform [-webkit-tap-highlight-color:transparent] active:scale-[0.99]"
-        onMouseEnter={() => setHover(true)}
+        onMouseEnter={() => {
+          setHover(true);
+          void preloadQuickView();
+        }}
         onMouseLeave={() => setHover(false)}
-        onFocus={() => setHover(true)}
+        onFocus={() => {
+          setHover(true);
+          void preloadQuickView();
+        }}
         onBlur={() => setHover(false)}
       >
         <div className="sheen relative aspect-[4/5] overflow-hidden rounded-lg bg-surface-2 ring-1 ring-transparent transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-expo)] group-hover:-translate-y-1 group-hover:shadow-[var(--card-shadow)] group-hover:ring-border-strong">
@@ -165,19 +183,25 @@ export function ProductCard({
         </button>
         <div
           id={actionsId}
-          className={cn(
-            'flex-col gap-2',
-            actionsOpen ? 'flex' : 'hidden',
-            'md:flex',
-          )}
+          className={cn('flex-col gap-2', actionsOpen ? 'flex' : 'hidden', 'md:flex')}
         >
           <CompareButton product={ref} />
           <button
             type="button"
             aria-label={`${product.name} — ${t('catalog.quickView')}`}
-            onClick={(e) => {
+            onMouseEnter={() => {
+              void preloadQuickView();
+            }}
+            onFocus={() => {
+              void preloadQuickView();
+            }}
+            onPointerDown={() => {
+              void preloadQuickView();
+            }}
+            onClick={async (e) => {
               e.preventDefault();
               e.stopPropagation();
+              await preloadQuickView();
               setQuickOpen(true);
             }}
             className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background/85 backdrop-blur transition active:scale-95 hover:border-foreground"
@@ -187,7 +211,9 @@ export function ProductCard({
         </div>
       </div>
 
-      <ProductQuickView product={product} open={quickOpen} onClose={() => setQuickOpen(false)} />
+      {quickOpen ? (
+        <ProductQuickView product={product} open={quickOpen} onClose={() => setQuickOpen(false)} />
+      ) : null}
     </div>
   );
 }

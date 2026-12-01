@@ -2,12 +2,14 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Trash2, Save, KeyRound, ShieldOff } from 'lucide-react';
+import { Plus, Trash2, Save, KeyRound, ShieldOff, RotateCcw } from 'lucide-react';
 import {
   createUser,
   updateUser,
   deleteUser,
   resetUserTotp,
+  resetUserPassword,
+  invalidateUserRecoveryCodes,
   type UserInput,
 } from '@/lib/admin/safe-actions';
 import { cn } from '@/lib/utils';
@@ -23,6 +25,7 @@ export interface AdminUserRow {
   role: string;
   isActive: boolean;
   totpEnabled: boolean;
+  mustChangePassword: boolean;
   lastLoginAt: string | null;
 }
 
@@ -40,7 +43,11 @@ export function UsersManager({ users, currentId }: { users: AdminUserRow[]; curr
   const [creating, setCreating] = useState(false);
   const toast = useToast();
 
-  async function run(fn: () => Promise<{ ok: boolean; error?: string }>) {
+  const [tempPassword, setTempPassword] = useState<{ username: string; password: string } | null>(
+    null,
+  );
+
+  async function run<T extends { ok: boolean; error?: string }>(fn: () => Promise<T>): Promise<T> {
     setBusy(true);
     setError(null);
     const res = await fn();
@@ -52,7 +59,7 @@ export function UsersManager({ users, currentId }: { users: AdminUserRow[]; curr
       toast('İşlem tamamlandı.');
       router.refresh();
     }
-    return res.ok;
+    return res;
   }
 
   return (
@@ -77,11 +84,33 @@ export function UsersManager({ users, currentId }: { users: AdminUserRow[]; curr
         </p>
       )}
 
+      {tempPassword && (
+        <div className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+          <p className="font-medium">Geçici şifre oluşturuldu: {tempPassword.username}</p>
+          <p className="mt-2 rounded bg-white/70 px-3 py-2 font-mono text-base tracking-wide">
+            {tempPassword.password}
+          </p>
+          <p className="mt-2 text-amber-900">
+            Bu şifre yalnızca şimdi gösteriliyor. Kullanıcı bu şifreyle giriş yapınca yeni şifresini
+            belirleyecek; 2FA sıfırlanacak.
+          </p>
+          <button
+            type="button"
+            onClick={() => setTempPassword(null)}
+            className="mt-3 rounded-full border border-amber-300 px-4 py-1.5 text-xs font-medium hover:bg-amber-100"
+          >
+            Kapat
+          </button>
+        </div>
+      )}
+
       {creating && (
         <CreateForm
           busy={busy}
           onCancel={() => setCreating(false)}
-          onSubmit={(input) => run(() => createUser(input)).then((ok) => ok && setCreating(false))}
+          onSubmit={(input) =>
+            run(() => createUser(input)).then((res) => res.ok && setCreating(false))
+          }
         />
       )}
 
@@ -94,13 +123,21 @@ export function UsersManager({ users, currentId }: { users: AdminUserRow[]; curr
               <th className="p-4 font-medium">Rol</th>
               <th className="p-4 font-medium">Durum</th>
               <th className="p-4 font-medium">2FA</th>
+              <th className="p-4 font-medium">Şifre</th>
               <th className="p-4 font-medium">Son giriş</th>
               <th className="p-4" />
             </tr>
           </thead>
           <tbody>
             {users.map((u) => (
-              <UserRow key={u.id} user={u} isSelf={u.id === currentId} busy={busy} onRun={run} />
+              <UserRow
+                key={u.id}
+                user={u}
+                isSelf={u.id === currentId}
+                busy={busy}
+                onRun={run}
+                onTempPassword={(username, password) => setTempPassword({ username, password })}
+              />
             ))}
           </tbody>
         </table>
@@ -171,7 +208,9 @@ function CreateForm({
           />
         </label>
         <label className="grid gap-1 sm:col-span-2">
-          <span className="text-xs uppercase tracking-[0.14em] text-muted">Şifre * (min 8)</span>
+          <span className="text-xs uppercase tracking-[0.14em] text-muted">
+            İlk şifre * (min 8)
+          </span>
           <input
             className={field}
             type="text"
@@ -206,11 +245,13 @@ function UserRow({
   isSelf,
   busy,
   onRun,
+  onTempPassword,
 }: {
   user: AdminUserRow;
   isSelf: boolean;
   busy: boolean;
-  onRun: (fn: () => Promise<{ ok: boolean; error?: string }>) => Promise<boolean>;
+  onRun: <T extends { ok: boolean; error?: string }>(fn: () => Promise<T>) => Promise<T>;
+  onTempPassword: (username: string, password: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<UserInput>({
@@ -267,15 +308,10 @@ function UserRow({
           </label>
         </td>
         <td className="p-4 text-muted-strong">{user.totpEnabled ? 'Açık' : '—'}</td>
-        <td className="p-4">
-          <input
-            className={field}
-            aria-label="Yeni şifre"
-            placeholder="Yeni şifre (boşsa değişmez)"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-          />
+        <td className="p-4 text-muted-strong">
+          {user.mustChangePassword ? 'Değiştirilmeli' : 'Normal'}
         </td>
+        <td className="p-4 text-muted-strong">{fmt(user.lastLoginAt)}</td>
         <td className="p-4 text-right">
           <div className="flex justify-end gap-2">
             <button
@@ -283,7 +319,7 @@ function UserRow({
               disabled={busy}
               onClick={() =>
                 onRun(() => updateUser(form as UserInput & { id: string })).then(
-                  (ok) => ok && setEditing(false),
+                  (res) => res.ok && setEditing(false),
                 )
               }
               className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-surface-2"
@@ -346,6 +382,18 @@ function UserRow({
           {user.totpEnabled ? 'Açık' : 'Kapalı'}
         </span>
       </td>
+      <td className="p-4">
+        <span
+          className={cn(
+            'rounded-full px-2.5 py-1 text-xs',
+            user.mustChangePassword
+              ? 'bg-amber-100 text-amber-800'
+              : 'bg-surface-2 text-muted-strong',
+          )}
+        >
+          {user.mustChangePassword ? 'Değiştirilmeli' : 'Normal'}
+        </span>
+      </td>
       <td className="p-4 text-muted-strong">{fmt(user.lastLoginAt)}</td>
       <td className="p-4 text-right">
         <div className="flex justify-end gap-2">
@@ -355,6 +403,26 @@ function UserRow({
             className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs hover:bg-surface-2"
           >
             <KeyRound className="h-3.5 w-3.5" /> Düzenle
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (
+                confirm(
+                  `${user.username} için geçici şifre üretilsin mi? Kullanıcı ilk girişte yeni şifre belirleyecek.`,
+                )
+              ) {
+                void onRun(() => resetUserPassword(user.id)).then((res) => {
+                  if (res.ok && res.temporaryPassword) {
+                    onTempPassword(user.username ?? 'Kullanıcı', res.temporaryPassword);
+                  }
+                });
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-muted-strong hover:border-amber-300 hover:text-amber-700 disabled:opacity-50"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Şifreyi sıfırla
           </button>
           {user.totpEnabled && (
             <button
@@ -374,6 +442,22 @@ function UserRow({
               <ShieldOff className="h-3.5 w-3.5" /> 2FA sıfırla
             </button>
           )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (
+                confirm(
+                  `${user.username} için kurtarma kodları geçersiz kılınsın mı? Kodlar görüntülenmez, yalnızca iptal edilir.`,
+                )
+              ) {
+                onRun(() => invalidateUserRecoveryCodes(user.id));
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-muted-strong hover:border-amber-300 hover:text-amber-700 disabled:opacity-50"
+          >
+            <ShieldOff className="h-3.5 w-3.5" /> Kurtarma kodlarını iptal et
+          </button>
           {!isSelf && (
             <button
               type="button"

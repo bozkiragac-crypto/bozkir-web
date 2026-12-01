@@ -1,7 +1,11 @@
 import { getCurrentAdmin } from '@/lib/admin/guard';
 import { PasswordForm } from '@/components/admin/PasswordForm';
 import { TotpSettings } from '@/components/admin/TotpSettings';
+import { RecoveryCodesSettings } from '@/components/admin/RecoveryCodesSettings';
 import { formatDateTime } from '@/lib/datetime';
+import { getDb } from '@/lib/db/client';
+import { adminRecoveryCodes } from '@/lib/db/schema';
+import { eq } from 'drizzle-orm';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +17,26 @@ export default async function AdminAccountPage() {
         Oturum bulunamadı.
       </p>
     );
+  }
+
+  const db = getDb();
+  let remaining = 0;
+  let generatedAt: string | null = null;
+  if (db) {
+    const rows = await db
+      .select({
+        usedAt: adminRecoveryCodes.usedAt,
+        createdAt: adminRecoveryCodes.createdAt,
+      })
+      .from(adminRecoveryCodes)
+      .where(eq(adminRecoveryCodes.userId, admin.id));
+    remaining = rows.filter((r) => !r.usedAt).length;
+    generatedAt = rows.length
+      ? (rows
+          .map((r) => r.createdAt)
+          .sort((a, b) => (b?.getTime() ?? 0) - (a?.getTime() ?? 0))[0]
+          ?.toISOString() ?? null)
+      : null;
   }
 
   return (
@@ -27,6 +51,14 @@ export default async function AdminAccountPage() {
 
       <div className="mt-6">
         <TotpSettings enabled={admin.totpEnabled ?? false} />
+      </div>
+
+      <div className="mt-6">
+        <RecoveryCodesSettings
+          initialRemaining={remaining}
+          generatedAt={generatedAt}
+          totpEnabled={admin.totpEnabled ?? false}
+        />
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ import { getSession } from '@/lib/auth/session';
 
 export type AdminUser = typeof adminUsers.$inferSelect;
 
-/** Oturumdaki admin kullanıcıyı DB'den doğrular (aktif + mevcut). */
+/** Oturumdaki admin kullanıcıyı DB'den doğrular (aktif + mevcut + session sürümü). */
 export async function getCurrentAdmin(): Promise<AdminUser | null> {
   const session = await getSession();
   if (!session?.admin) return null;
@@ -16,6 +16,8 @@ export async function getCurrentAdmin(): Promise<AdminUser | null> {
     const rows = await db.select().from(adminUsers).where(eq(adminUsers.id, session.sub)).limit(1);
     const user = rows[0];
     if (!user || !user.isActive) return null;
+    const sv = typeof session.sv === 'number' ? session.sv : 0;
+    if ((user.sessionVersion ?? 0) !== sv) return null;
     return user;
   } catch {
     return null;

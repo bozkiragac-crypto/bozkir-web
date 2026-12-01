@@ -166,7 +166,13 @@ export async function changeOwnPassword(...args: Parameters<typeof actions.chang
   return safe(actions.changeOwnPassword, args);
 }
 
-/* ---------------- 2FA ---------------- */
+export async function completeForcedPasswordChange(
+  ...args: Parameters<typeof actions.completeForcedPasswordChange>
+) {
+  return safe(actions.completeForcedPasswordChange, args);
+}
+
+/* ---------------- 2FA / Kurtarma ---------------- */
 
 export async function startTotpSetup(...args: Parameters<typeof actions.startTotpSetup>) {
   return safe(actions.startTotpSetup, args);
@@ -178,6 +184,22 @@ export async function enableTotp(...args: Parameters<typeof actions.enableTotp>)
 
 export async function disableTotp(...args: Parameters<typeof actions.disableTotp>) {
   return safe(actions.disableTotp, args);
+}
+
+export async function generateOwnRecoveryCodes(
+  ...args: Parameters<typeof actions.generateOwnRecoveryCodes>
+) {
+  return safe(actions.generateOwnRecoveryCodes, args);
+}
+
+export async function getOwnRecoveryCodeStatus(
+  ...args: Parameters<typeof actions.getOwnRecoveryCodeStatus>
+) {
+  return safe(actions.getOwnRecoveryCodeStatus, args);
+}
+
+export async function selfResetPassword(...args: Parameters<typeof actions.selfResetPassword>) {
+  return safe(actions.selfResetPassword, args);
 }
 
 /* ---------------- Kullanıcılar / Ayarlar ---------------- */
@@ -194,11 +216,25 @@ export async function deleteUser(...args: Parameters<typeof usersActions.deleteU
   return safe(usersActions.deleteUser, args);
 }
 
+export async function resetUserPassword(
+  ...args: Parameters<typeof usersActions.resetUserPassword>
+) {
+  return safe(usersActions.resetUserPassword, args);
+}
+
 export async function resetUserTotp(...args: Parameters<typeof usersActions.resetUserTotp>) {
   return safe(usersActions.resetUserTotp, args);
 }
 
-export async function saveSiteSettings(...args: Parameters<typeof settingsActions.saveSiteSettings>) {
+export async function invalidateUserRecoveryCodes(
+  ...args: Parameters<typeof usersActions.invalidateUserRecoveryCodes>
+) {
+  return safe(usersActions.invalidateUserRecoveryCodes, args);
+}
+
+export async function saveSiteSettings(
+  ...args: Parameters<typeof settingsActions.saveSiteSettings>
+) {
   return safe(settingsActions.saveSiteSettings, args);
 }
 
@@ -214,7 +250,9 @@ export async function saveSiteTexts(...args: Parameters<typeof settingsActions.s
 
 /* ---------------- Aktivite ---------------- */
 
-export async function clearActivityLog(...args: Parameters<typeof activityActions.clearActivityLog>) {
+export async function clearActivityLog(
+  ...args: Parameters<typeof activityActions.clearActivityLog>
+) {
   return safe(activityActions.clearActivityLog, args);
 }
 

@@ -2,10 +2,11 @@
 
 import bcrypt from 'bcryptjs';
 import { headers } from 'next/headers';
-import { and, eq, inArray, or } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { getDb } from '@/lib/db/client';
 import {
+  adminRecoveryCodes,
   adminUsers,
   brands,
   campaigns,
@@ -28,15 +29,15 @@ import {
 import { optimizeImage } from '@/lib/image-optimize';
 import { safeHref } from '@/lib/safe-url';
 import { DATA_TAGS } from '@/lib/data/tags';
-import {
-  deleteObject,
-  putObject,
-  publicUrl,
-  toObjectKey,
-} from '@/lib/storage/s3';
+import { deleteObject, putObject, publicUrl, toObjectKey } from '@/lib/storage/s3';
 import { logActivity, requireAdminUser, requireOwner } from '@/lib/admin/guard';
 import { createTotpSecret, totpKeyUri, verifyTotp } from '@/lib/auth/totp';
 import { decryptTotpSecret, encryptTotpSecret } from '@/lib/auth/totp-crypto';
+import {
+  generateRecoveryCodes,
+  normalizeRecoveryCode,
+  verifyRecoveryCodeHash,
+} from '@/lib/auth/recovery-codes';
 import { parseCsv } from '@/lib/csv';
 import { categorySlugOf } from '@/lib/data/category-key';
 import { isQuoteStatus, type QuoteStatus } from '@/lib/quotes/status';
@@ -49,7 +50,9 @@ function isUuid(value: string | null | undefined): value is string {
   return typeof value === 'string' && UUID_RE.test(value.trim());
 }
 function trimStr(value: unknown, max = 2000): string {
-  return String(value ?? '').trim().slice(0, max);
+  return String(value ?? '')
+    .trim()
+    .slice(0, max);
 }
 function optStr(value: unknown, max = 2000): string | null {
   const v = trimStr(value, max);
@@ -62,7 +65,15 @@ function safeSortOrder(value: unknown): number {
 function isSafeMediaOwnerId(value: string): boolean {
   return /^[a-zA-Z0-9_-]{1,64}$/.test(value);
 }
-const MEDIA_DELETE_PREFIXES = ['products/', 'campaigns/', 'content/', 'catalogs/', 'drafts/', 'brands/', 'categories/'] as const;
+const MEDIA_DELETE_PREFIXES = [
+  'products/',
+  'campaigns/',
+  'content/',
+  'catalogs/',
+  'drafts/',
+  'brands/',
+  'categories/',
+] as const;
 function canDeleteMediaKey(key: string): boolean {
   return MEDIA_DELETE_PREFIXES.some((p) => key.startsWith(p));
 }
@@ -78,16 +89,16 @@ function extOf(name: string, type: string) {
   return 'jpg';
 }
 
-/** Veri önbelleğini (etiket) ve ilgili sayfaları tazeler. */
+/** Veri Ã¶nbelleÄŸini (etiket) ve ilgili sayfalarÄ± tazeler. */
 async function flushSiteCaches() {
   revalidateTag(DATA_TAGS.products);
   revalidateTag(DATA_TAGS.content);
   revalidateTag(DATA_TAGS.campaigns);
   revalidateTag(DATA_TAGS.catalogs);
-  // Kök layout'u geçersiz kılmak admin RSC ağacını da tazeliyor; formun
-  // `router.push` çağrısı bu tazelemeyle yarışıyor ve DOM liste sayfasına
-  // geçmesine rağmen URL `/yeni` kalabiliyordu. Yalnızca public locale
-  // ağaçlarını tazele; admin zaten force-dynamic.
+  // KÃ¶k layout'u geÃ§ersiz kÄ±lmak admin RSC aÄŸacÄ±nÄ± da tazeliyor; formun
+  // `router.push` Ã§aÄŸrÄ±sÄ± bu tazelemeyle yarÄ±ÅŸÄ±yor ve DOM liste sayfasÄ±na
+  // geÃ§mesine raÄŸmen URL `/yeni` kalabiliyordu. YalnÄ±zca public locale
+  // aÄŸaÃ§larÄ±nÄ± tazele; admin zaten force-dynamic.
   for (const locale of ['tr', 'en', 'ar']) {
     revalidatePath(`/${locale}`, 'layout');
   }
@@ -98,7 +109,7 @@ async function flushSiteCaches() {
 export interface SignInResult {
   ok: boolean;
   error?: string;
-  /** Şifre doğru ancak 2FA kodu gerekli. */
+  /** Åifre doÄŸru ancak 2FA kodu gerekli. */
   requiresTotp?: boolean;
 }
 
@@ -111,16 +122,16 @@ export async function signIn(
   totp?: string,
 ): Promise<SignInResult> {
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
 
   const id = identifier.trim().toLowerCase();
-  if (!id || !password) return { ok: false, error: 'Kullanıcı adı ve şifre gerekli.' };
+  if (!id || !password) return { ok: false, error: 'KullanÄ±cÄ± adÄ± ve ÅŸifre gerekli.' };
 
   let ip = 'unknown';
   try {
     ip = pickClientIp((await headers()) as unknown as Headers);
   } catch {
-    // Başlık okunamazsa IP anahtarı 'unknown' olarak kalır.
+    // BaÅŸlÄ±k okunamazsa IP anahtarÄ± 'unknown' olarak kalÄ±r.
   }
 
   const rows = await db
@@ -129,21 +140,21 @@ export async function signIn(
     .where(or(eq(adminUsers.username, id), eq(adminUsers.email, id)))
     .limit(1);
   const user = rows[0];
-  if (!user || !user.isActive) return { ok: false, error: 'Kullanıcı adı veya şifre hatalı.' };
+  if (!user || !user.isActive) return { ok: false, error: 'KullanÄ±cÄ± adÄ± veya ÅŸifre hatalÄ±.' };
 
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) {
-    // Kilit başkasının hatalı denemelerinden gelmiş olabilir; kalan süreyi bildir
-    // ve sayacı tüketme. Doğru şifre aşağıda kiliti her zaman temizler.
+    // Kilit baÅŸkasÄ±nÄ±n hatalÄ± denemelerinden gelmiÅŸ olabilir; kalan sÃ¼reyi bildir
+    // ve sayacÄ± tÃ¼ketme. DoÄŸru ÅŸifre aÅŸaÄŸÄ±da kiliti her zaman temizler.
     if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
       const mins = Math.max(1, Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60_000));
       return {
         ok: false,
-        error: `Hesap geçici olarak kilitli. ${mins} dakika sonra tekrar deneyin.`,
+        error: `Hesap geÃ§ici olarak kilitli. ${mins} dakika sonra tekrar deneyin.`,
       };
     }
 
-    // Sayaçlar yalnızca gerçekten yanlış şifre girildiğinde artar.
+    // SayaÃ§lar yalnÄ±zca gerÃ§ekten yanlÄ±ÅŸ ÅŸifre girildiÄŸinde artar.
     const accountKey = `login:${id}:${ip}`;
     const ipKey = `login-ip:${ip}`;
     const accountLimited = isRateLimited(accountKey, 10);
@@ -151,7 +162,7 @@ export async function signIn(
     if (accountLimited || ipLimited) {
       return {
         ok: false,
-        error: 'Çok fazla giriş denemesi. Lütfen birkaç dakika sonra tekrar deneyin.',
+        error: 'Ã‡ok fazla giriÅŸ denemesi. LÃ¼tfen birkaÃ§ dakika sonra tekrar deneyin.',
       };
     }
 
@@ -169,17 +180,17 @@ export async function signIn(
       'login_failed',
       'auth',
       user.id,
-      `Başarısız giriş denemesi (${attempts})`,
+      `BaÅŸarÄ±sÄ±z giriÅŸ denemesi (${attempts})`,
     );
     return {
       ok: false,
       error: shouldLock
-        ? `Çok fazla hatalı deneme. Hesap ${LOGIN_LOCK_MINUTES} dakika kilitlendi.`
-        : 'Kullanıcı adı veya şifre hatalı.',
+        ? `Ã‡ok fazla hatalÄ± deneme. Hesap ${LOGIN_LOCK_MINUTES} dakika kilitlendi.`
+        : 'KullanÄ±cÄ± adÄ± veya ÅŸifre hatalÄ±.',
     };
   }
 
-  // Şifre doğruysa (başkasının denemelerinden gelen) kilit ve sayaçlar hemen temizlenir.
+  // Åifre doÄŸruysa (baÅŸkasÄ±nÄ±n denemelerinden gelen) kilit ve sayaÃ§lar hemen temizlenir.
   resetRateLimit(`login:${id}:${ip}`);
   resetRateLimit(`login-ip:${ip}`);
   await db
@@ -187,17 +198,21 @@ export async function signIn(
     .set({ failedAttempts: 0, lockedUntil: null })
     .where(eq(adminUsers.id, user.id));
 
-  // 2FA etkinse kod doğrulanmadan oturum açılmaz.
+  // 2FA etkinse kod doÄŸrulanmadan oturum aÃ§Ä±lmaz.
   if (user.totpEnabled && user.totpSecret) {
     if (!totp) return { ok: false, requiresTotp: true };
     let secret: string;
     try {
       secret = decryptTotpSecret(user.totpSecret);
     } catch {
-      return { ok: false, requiresTotp: true, error: '2FA doğrulanamadı. Yöneticiye başvurun.' };
+      return {
+        ok: false,
+        requiresTotp: true,
+        error: '2FA doÄŸrulanamadÄ±. YÃ¶neticiye baÅŸvurun.',
+      };
     }
     const codeOk = await verifyTotp(secret, totp);
-    if (!codeOk) return { ok: false, requiresTotp: true, error: 'Doğrulama kodu hatalı.' };
+    if (!codeOk) return { ok: false, requiresTotp: true, error: 'DoÄŸrulama kodu hatalÄ±.' };
   }
 
   await db
@@ -208,17 +223,73 @@ export async function signIn(
     sub: user.id,
     username: user.username ?? '',
     email: user.email ?? undefined,
-    name: user.name ?? user.username ?? 'Yönetici',
+    name: user.name ?? user.username ?? 'YÃ¶netici',
     role: user.role ?? 'owner',
+    sv: user.sessionVersion ?? 0,
     admin: true,
   });
-  await logActivity(user, 'login', 'auth', user.id, 'Giriş yapıldı');
+  await logActivity(user, 'login', 'auth', user.id, 'GiriÅŸ yapÄ±ldÄ±');
   return { ok: true };
 }
 
 /**
- * Kullanıcının kendi şifresini değiştirmesi (her rol). Mevcut şifre
- * doğrulanmadan değişmez; başarılı değişimde kilit/deneme sayacı sıfırlanır.
+ * SÄ±fÄ±rlanan hesaplar iÃ§in: mevcut ÅŸifre doÄŸrulanmadan yeni ÅŸifre belirler.
+ * Sadece mustChangePassword=true iken kullanÄ±labilir.
+ */
+export async function completeForcedPasswordChange(
+  newPassword: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const admin = await requireAdminUser();
+  const db = getDb();
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  if (!admin.mustChangePassword) {
+    return { ok: false, error: 'Bu hesap iÃ§in zorunlu ÅŸifre deÄŸiÅŸimi beklenmiyor.' };
+  }
+  const next = typeof newPassword === 'string' ? newPassword : '';
+  if (!next || next.length < 8)
+    return { ok: false, error: 'Yeni ÅŸifre en az 8 karakter olmalÄ±.' };
+  if (next.length > 128) return { ok: false, error: 'Yeni ÅŸifre Ã§ok uzun.' };
+
+  const passwordHash = await bcrypt.hash(next, 12);
+  await db
+    .update(adminUsers)
+    .set({
+      passwordHash,
+      failedAttempts: 0,
+      lockedUntil: null,
+      totpSecret: null,
+      totpEnabled: false,
+      mustChangePassword: false,
+      sessionVersion: sql`${adminUsers.sessionVersion} + 1`,
+    })
+    .where(eq(adminUsers.id, admin.id));
+  const refreshed = await db
+    .select({ sessionVersion: adminUsers.sessionVersion })
+    .from(adminUsers)
+    .where(eq(adminUsers.id, admin.id))
+    .limit(1);
+  await createSession({
+    sub: admin.id,
+    username: admin.username ?? '',
+    email: admin.email ?? undefined,
+    name: admin.name ?? admin.username ?? 'YÃ¶netici',
+    role: admin.role ?? 'owner',
+    sv: refreshed[0]?.sessionVersion ?? (admin.sessionVersion ?? 0) + 1,
+    admin: true,
+  });
+  await logActivity(
+    admin,
+    'update',
+    'auth',
+    admin.id,
+    'GeÃ§ici ÅŸifre sonrasÄ± yeni ÅŸifre belirlendi',
+  );
+  return { ok: true };
+}
+
+/**
+ * KullanÄ±cÄ±nÄ±n kendi ÅŸifresini deÄŸiÅŸtirmesi (her rol). Mevcut ÅŸifre
+ * doÄŸrulanmadan deÄŸiÅŸmez; baÅŸarÄ±lÄ± deÄŸiÅŸimde kilit/deneme sayacÄ± sÄ±fÄ±rlanÄ±r.
  */
 export async function changeOwnPassword(
   currentPassword: string,
@@ -226,38 +297,58 @@ export async function changeOwnPassword(
 ): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
 
   const current = typeof currentPassword === 'string' ? currentPassword : '';
   const next = typeof newPassword === 'string' ? newPassword : '';
-  if (!current) return { ok: false, error: 'Mevcut şifre gerekli.' };
-  if (!next || next.length < 12) {
-    return { ok: false, error: 'Yeni şifre en az 12 karakter olmalı.' };
+  if (!current) return { ok: false, error: 'Mevcut ÅŸifre gerekli.' };
+  if (!next || next.length < 8) {
+    return { ok: false, error: 'Yeni ÅŸifre en az 8 karakter olmalÄ±.' };
   }
   if (next.length > 128) {
-    return { ok: false, error: 'Yeni şifre çok uzun.' };
+    return { ok: false, error: 'Yeni ÅŸifre Ã§ok uzun.' };
   }
   if (next === current) {
-    return { ok: false, error: 'Yeni şifre mevcut şifreyle aynı olamaz.' };
+    return { ok: false, error: 'Yeni ÅŸifre mevcut ÅŸifreyle aynÄ± olamaz.' };
   }
 
   const rows = await db.select().from(adminUsers).where(eq(adminUsers.id, admin.id)).limit(1);
   const user = rows[0];
-  if (!user) return { ok: false, error: 'Kullanıcı bulunamadı.' };
+  if (!user) return { ok: false, error: 'KullanÄ±cÄ± bulunamadÄ±.' };
 
   const valid = await bcrypt.compare(current, user.passwordHash);
-  if (!valid) return { ok: false, error: 'Mevcut şifre hatalı.' };
+  if (!valid) return { ok: false, error: 'Mevcut ÅŸifre hatalÄ±.' };
 
   const passwordHash = await bcrypt.hash(next, 12);
   await db
     .update(adminUsers)
-    .set({ passwordHash, failedAttempts: 0, lockedUntil: null })
+    .set({
+      passwordHash,
+      failedAttempts: 0,
+      lockedUntil: null,
+      mustChangePassword: false,
+      sessionVersion: sql`${adminUsers.sessionVersion} + 1`,
+    })
     .where(eq(adminUsers.id, admin.id));
-  await logActivity(admin, 'update', 'auth', admin.id, 'Şifre değiştirildi');
+  const refreshed = await db
+    .select({ sessionVersion: adminUsers.sessionVersion })
+    .from(adminUsers)
+    .where(eq(adminUsers.id, admin.id))
+    .limit(1);
+  await createSession({
+    sub: admin.id,
+    username: admin.username ?? '',
+    email: admin.email ?? undefined,
+    name: admin.name ?? admin.username ?? 'YÃ¶netici',
+    role: admin.role ?? 'owner',
+    sv: refreshed[0]?.sessionVersion ?? (admin.sessionVersion ?? 0) + 1,
+    admin: true,
+  });
+  await logActivity(admin, 'update', 'auth', admin.id, 'Åifre deÄŸiÅŸtirildi');
   return { ok: true };
 }
 
-/** 2FA kurulumu başlatır: secret + otpauth URI döndürür (henüz etkinleştirmez). */
+/** 2FA kurulumu baÅŸlatÄ±r: secret + otpauth URI dÃ¶ndÃ¼rÃ¼r (henÃ¼z etkinleÅŸtirmez). */
 export async function startTotpSetup(): Promise<{
   ok: boolean;
   secret?: string;
@@ -265,61 +356,241 @@ export async function startTotpSetup(): Promise<{
   error?: string;
 }> {
   const admin = await requireAdminUser();
-  const account = (admin.username ?? admin.email ?? 'admin').replace(/[^a-zA-Z0-9._@-]/g, '').slice(0, 64) || 'admin';
+  const account =
+    (admin.username ?? admin.email ?? 'admin').replace(/[^a-zA-Z0-9._@-]/g, '').slice(0, 64) ||
+    'admin';
   const secret = createTotpSecret();
   const uri = totpKeyUri(account, secret);
   return { ok: true, secret, uri };
 }
 
-/** Girilen kodla 2FA'yı doğrulayıp etkinleştirir. */
+/** Girilen kodla 2FA'yÄ± doÄŸrulayÄ±p etkinleÅŸtirir. */
 export async function enableTotp(
   secret: string,
   code: string,
 ): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
   const cleanSecret = typeof secret === 'string' ? secret.trim().replace(/\s+/g, '') : '';
   const cleanCode = typeof code === 'string' ? code.trim() : '';
   if (!/^[A-Z2-7]{16,128}$/i.test(cleanSecret)) {
-    return { ok: false, error: 'Geçersiz 2FA anahtarı.' };
+    return { ok: false, error: 'GeÃ§ersiz 2FA anahtarÄ±.' };
   }
   const ok = await verifyTotp(cleanSecret, cleanCode);
-  if (!ok) return { ok: false, error: 'Kod doğrulanamadı.' };
+  if (!ok) return { ok: false, error: 'Kod doÄŸrulanamadÄ±.' };
   await db
     .update(adminUsers)
     .set({ totpSecret: encryptTotpSecret(cleanSecret), totpEnabled: true })
     .where(eq(adminUsers.id, admin.id));
-  await logActivity(admin, 'update', 'auth', admin.id, '2FA etkinleştirildi');
+  await logActivity(admin, 'update', 'auth', admin.id, '2FA etkinleÅŸtirildi');
   return { ok: true };
 }
 
-/** 2FA'yı kapatır (mevcut kod gerekir). */
+/** 2FA'yÄ± kapatÄ±r (mevcut kod gerekir). */
 export async function disableTotp(code: string): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
-  if (!admin.totpSecret || !admin.totpEnabled) return { ok: false, error: '2FA zaten kapalı.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  if (!admin.totpSecret || !admin.totpEnabled) return { ok: false, error: '2FA zaten kapalÄ±.' };
   const cleanCode = typeof code === 'string' ? code.trim() : '';
   let secret: string;
   try {
     secret = decryptTotpSecret(admin.totpSecret);
   } catch {
-    return { ok: false, error: '2FA secret okunamadı. Yöneticiye başvurun.' };
+    return { ok: false, error: '2FA secret okunamadÄ±. YÃ¶neticiye baÅŸvurun.' };
   }
   const ok = await verifyTotp(secret, cleanCode);
-  if (!ok) return { ok: false, error: 'Kod doğrulanamadı.' };
+  if (!ok) return { ok: false, error: 'Kod doÄŸrulanamadÄ±.' };
   await db
     .update(adminUsers)
     .set({ totpEnabled: false, totpSecret: null })
     .where(eq(adminUsers.id, admin.id));
-  await logActivity(admin, 'update', 'auth', admin.id, '2FA kapatıldı');
+  await logActivity(admin, 'update', 'auth', admin.id, '2FA kapatÄ±ldÄ±');
   return { ok: true };
+}
+
+export async function generateOwnRecoveryCodes(input: {
+  password: string;
+  totpCode?: string;
+}): Promise<{ ok: boolean; error?: string; codes?: string[] }> {
+  const admin = await requireAdminUser();
+  const db = getDb();
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+
+  const password = typeof input?.password === 'string' ? input.password : '';
+  if (!password) return { ok: false, error: 'Mevcut ÅŸifre gerekli.' };
+  const valid = await bcrypt.compare(password, admin.passwordHash);
+  if (!valid) return { ok: false, error: 'Mevcut ÅŸifre hatalÄ±.' };
+
+  if (admin.totpEnabled && admin.totpSecret) {
+    const totpCode = typeof input?.totpCode === 'string' ? input.totpCode.trim() : '';
+    let secret: string;
+    try {
+      secret = decryptTotpSecret(admin.totpSecret);
+    } catch {
+      return { ok: false, error: '2FA doÄŸrulanamadÄ±. YÃ¶neticiye baÅŸvurun.' };
+    }
+    const ok = await verifyTotp(secret, totpCode);
+    if (!ok) return { ok: false, error: 'DoÄŸrulama kodu hatalÄ±.' };
+  }
+
+  const { plainCodes, hashes } = await generateRecoveryCodes(10);
+  await db.delete(adminRecoveryCodes).where(eq(adminRecoveryCodes.userId, admin.id));
+  for (const codeHash of hashes) {
+    await db.insert(adminRecoveryCodes).values({ userId: admin.id, codeHash });
+  }
+  await logActivity(
+    admin,
+    'recovery_codes_generated',
+    'auth',
+    admin.id,
+    'Kurtarma kodlarÄ± Ã¼retildi',
+  );
+  return { ok: true, codes: plainCodes };
+}
+
+export async function getOwnRecoveryCodeStatus(): Promise<{
+  ok: boolean;
+  error?: string;
+  remaining?: number;
+  generatedAt?: string | null;
+}> {
+  const admin = await requireAdminUser();
+  const db = getDb();
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  const rows = await db
+    .select({
+      id: adminRecoveryCodes.id,
+      usedAt: adminRecoveryCodes.usedAt,
+      createdAt: adminRecoveryCodes.createdAt,
+    })
+    .from(adminRecoveryCodes)
+    .where(eq(adminRecoveryCodes.userId, admin.id));
+  const remaining = rows.filter((r) => !r.usedAt).length;
+  const generatedAt = rows.length
+    ? (rows
+        .map((r) => r.createdAt)
+        .sort((a, b) => (b?.getTime() ?? 0) - (a?.getTime() ?? 0))[0]
+        ?.toISOString() ?? null)
+    : null;
+  return { ok: true, remaining, generatedAt };
+}
+
+const SELF_RESET_ERROR = 'Bilgiler doÄŸrulanamadÄ± veya kod geÃ§ersiz.';
+
+async function applySelfPasswordReset(
+  user: typeof adminUsers.$inferSelect,
+  newPassword: string,
+  method: 'totp' | 'recovery_code',
+): Promise<{ ok: boolean; error?: string }> {
+  const db = getDb();
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+
+  const next = typeof newPassword === 'string' ? newPassword : '';
+  if (!next || next.length < 8)
+    return { ok: false, error: 'Yeni ÅŸifre en az 8 karakter olmalÄ±.' };
+  if (next.length > 128) return { ok: false, error: 'Yeni ÅŸifre Ã§ok uzun.' };
+
+  const passwordHash = await bcrypt.hash(next, 12);
+  await db
+    .update(adminUsers)
+    .set({
+      passwordHash,
+      failedAttempts: 0,
+      lockedUntil: null,
+      totpSecret: null,
+      totpEnabled: false,
+      mustChangePassword: false,
+      sessionVersion: sql`${adminUsers.sessionVersion} + 1`,
+    })
+    .where(eq(adminUsers.id, user.id));
+
+  await db.delete(adminRecoveryCodes).where(eq(adminRecoveryCodes.userId, user.id));
+
+  await logActivity(
+    { id: user.id, username: user.username ?? user.email ?? 'kullanÄ±cÄ±' },
+    'self_password_reset',
+    'auth',
+    user.id,
+    `Åifre self-service sÄ±fÄ±rlandÄ± (${method})`,
+  );
+  return { ok: true };
+}
+
+export async function selfResetPassword(input: {
+  identifier: string;
+  code: string;
+  newPassword: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const db = getDb();
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+
+  const identifier = trimStr(input?.identifier, 320).toLowerCase();
+  const code = trimStr(input?.code, 120);
+  const newPassword = typeof input?.newPassword === 'string' ? input.newPassword : '';
+  if (!identifier || !code) return { ok: false, error: SELF_RESET_ERROR };
+
+  let ip = 'unknown';
+  try {
+    ip = pickClientIp((await headers()) as unknown as Headers);
+  } catch {
+    // ignore
+  }
+  const rlKey = `self-reset:${identifier}:${ip}`;
+  const ipKey = `self-reset-ip:${ip}`;
+  if (isRateLimited(rlKey, 5) || isRateLimited(ipKey, 20)) {
+    return { ok: false, error: 'Ã‡ok fazla deneme. LÃ¼tfen birkaÃ§ dakika sonra tekrar deneyin.' };
+  }
+
+  const rows = await db
+    .select()
+    .from(adminUsers)
+    .where(or(eq(adminUsers.username, identifier), eq(adminUsers.email, identifier)))
+    .limit(1);
+  const user = rows[0];
+  if (!user || !user.isActive) return { ok: false, error: SELF_RESET_ERROR };
+
+  const totpCandidate = code.replace(/\s+/g, '');
+  if (/^\d{6}$/.test(totpCandidate) && user.totpEnabled && user.totpSecret) {
+    let secret: string;
+    try {
+      secret = decryptTotpSecret(user.totpSecret);
+    } catch {
+      return { ok: false, error: SELF_RESET_ERROR };
+    }
+    const ok = await verifyTotp(secret, totpCandidate);
+    if (!ok) return { ok: false, error: SELF_RESET_ERROR };
+    resetRateLimit(rlKey);
+    resetRateLimit(ipKey);
+    return applySelfPasswordReset(user, newPassword, 'totp');
+  }
+
+  const normalized = normalizeRecoveryCode(code);
+  if (!/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(normalized)) {
+    return { ok: false, error: SELF_RESET_ERROR };
+  }
+  const recoveryRows = await db
+    .select({
+      id: adminRecoveryCodes.id,
+      codeHash: adminRecoveryCodes.codeHash,
+      usedAt: adminRecoveryCodes.usedAt,
+    })
+    .from(adminRecoveryCodes)
+    .where(and(eq(adminRecoveryCodes.userId, user.id), sql`${adminRecoveryCodes.usedAt} IS NULL`));
+  for (const row of recoveryRows) {
+    if (await verifyRecoveryCodeHash(normalized, row.codeHash)) {
+      resetRateLimit(rlKey);
+      resetRateLimit(ipKey);
+      return applySelfPasswordReset(user, newPassword, 'recovery_code');
+    }
+  }
+  return { ok: false, error: SELF_RESET_ERROR };
 }
 
 export async function signOut(): Promise<void> {
   const user = await requireAdminUser().catch(() => null);
-  if (user) await logActivity(user, 'logout', 'auth', user.id, 'Çıkış yapıldı');
+  if (user) await logActivity(user, 'logout', 'auth', user.id, 'Ã‡Ä±kÄ±ÅŸ yapÄ±ldÄ±');
   await destroySession();
 }
 
@@ -336,9 +607,9 @@ export async function uploadMedia(
   const admin = await requireAdminUser();
 
   const file = formData.get('file');
-  if (!(file instanceof File) || file.size === 0) return { error: 'Dosya seçilmedi.' };
+  if (!(file instanceof File) || file.size === 0) return { error: 'Dosya seÃ§ilmedi.' };
 
-  if (!MEDIA_FOLDERS.includes(folder)) return { error: 'Geçersiz klasör.' };
+  if (!MEDIA_FOLDERS.includes(folder)) return { error: 'GeÃ§ersiz klasÃ¶r.' };
   const safeOwner =
     typeof ownerId === 'string' && isSafeMediaOwnerId(ownerId.trim()) ? ownerId.trim() : 'drafts';
 
@@ -353,19 +624,19 @@ export async function uploadMedia(
 
   const original = Buffer.from(await file.arrayBuffer());
 
-  // Uzantısı değiştirilmiş dosyalar sharp'e girmeden reddedilir (imza kontrolü).
+  // UzantÄ±sÄ± deÄŸiÅŸtirilmiÅŸ dosyalar sharp'e girmeden reddedilir (imza kontrolÃ¼).
   if (!isPdf) {
     const bad = validateImageSignature(original.subarray(0, 16));
     if (bad) return { error: bad };
   } else if (original.subarray(0, 5).toString('latin1') !== '%PDF-') {
-    return { error: 'PDF içeriği geçersiz.' };
+    return { error: 'PDF iÃ§eriÄŸi geÃ§ersiz.' };
   }
 
   let body: Buffer = original;
   let contentType = file.type || 'image/jpeg';
   let ext = extOf(file.name, file.type);
 
-  // Görselleri optimize et (boyut küçültme + WebP'ye çevirme). PDF'e dokunma.
+  // GÃ¶rselleri optimize et (boyut kÃ¼Ã§Ã¼ltme + WebP'ye Ã§evirme). PDF'e dokunma.
   if (!isPdf) {
     const optimized = await optimizeImage(original, contentType);
     body = optimized.buffer as Buffer;
@@ -377,9 +648,9 @@ export async function uploadMedia(
   try {
     await putObject(key, body, contentType);
   } catch {
-    return { error: 'Yükleme başarısız. Depolama bağlantısını kontrol edin.' };
+    return { error: 'YÃ¼kleme baÅŸarÄ±sÄ±z. Depolama baÄŸlantÄ±sÄ±nÄ± kontrol edin.' };
   }
-  await logActivity(admin, 'upload', 'media', key, `Yüklendi: ${key}`);
+  await logActivity(admin, 'upload', 'media', key, `YÃ¼klendi: ${key}`);
   return { url: publicUrl(key) };
 }
 
@@ -392,20 +663,21 @@ export async function deleteMedia(url: string): Promise<void> {
   }
 }
 
-/** Medya kütüphanesinden nesne anahtarıyla siler. */
+/** Medya kÃ¼tÃ¼phanesinden nesne anahtarÄ±yla siler. */
 export async function deleteMediaKey(key: string): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireOwner();
   const raw = typeof key === 'string' ? key.trim() : '';
-  const objectKey = toObjectKey(raw) ?? (raw && !raw.includes('://') && !raw.startsWith('/') ? raw : null);
-  if (!objectKey) return { ok: false, error: 'Geçersiz anahtar.' };
-  if (!canDeleteMediaKey(objectKey)) return { ok: false, error: 'Bu medya anahtarı silinemez.' };
+  const objectKey =
+    toObjectKey(raw) ?? (raw && !raw.includes('://') && !raw.startsWith('/') ? raw : null);
+  if (!objectKey) return { ok: false, error: 'GeÃ§ersiz anahtar.' };
+  if (!canDeleteMediaKey(objectKey)) return { ok: false, error: 'Bu medya anahtarÄ± silinemez.' };
   await deleteObject(objectKey);
   await logActivity(admin, 'delete', 'media', objectKey, `Silindi: ${objectKey}`);
   revalidatePath('/admin/medya');
   return { ok: true };
 }
 
-/* ---------------- Ürünler ---------------- */
+/* ---------------- ÃœrÃ¼nler ---------------- */
 
 export interface ProductInput {
   id?: string;
@@ -413,11 +685,11 @@ export interface ProductInput {
   code: string;
   cat: string;
   face: string;
-  /** Virgülle ayrılmış renk / kalınlık seçenekleri. */
+  /** VirgÃ¼lle ayrÄ±lmÄ±ÅŸ renk / kalÄ±nlÄ±k seÃ§enekleri. */
   colors?: string;
   thicknesses?: string;
   dimensions?: string;
-  /** Virgülle ayrılmış uygulama alanları. */
+  /** VirgÃ¼lle ayrÄ±lmÄ±ÅŸ uygulama alanlarÄ±. */
   applications?: string;
   shortDescription?: string;
   description?: string;
@@ -427,7 +699,7 @@ export interface ProductInput {
   documents?: { title: string; url: string }[];
   images: string[];
   isActive?: boolean;
-  /** Çok dilli alanlar (opsiyonel); boşsa TR değeri kullanılır. */
+  /** Ã‡ok dilli alanlar (opsiyonel); boÅŸsa TR deÄŸeri kullanÄ±lÄ±r. */
   nameEn?: string;
   nameAr?: string;
   catEn?: string;
@@ -446,24 +718,24 @@ export async function saveProduct(
 ): Promise<{ ok: boolean; error?: string; id?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
 
   const id = typeof input.id === 'string' && input.id.trim() ? input.id.trim() : undefined;
-  if (id && !isUuid(id)) return { ok: false, error: 'Geçersiz ürün kimliği.' };
+  if (id && !isUuid(id)) return { ok: false, error: 'GeÃ§ersiz Ã¼rÃ¼n kimliÄŸi.' };
 
   const name = trimStr(input.name, 300);
   const code = trimStr(input.code, 120);
   const cat = trimStr(input.cat, 200);
   if (!name || !code || !cat) return { ok: false, error: 'Ad, kod ve kategori zorunludur.' };
 
-  // `products.code` bir seri/malzeme kodu olduğu için **tekil değildir**:
-  // örn. `PVC KENAR` kategorisindeki 105 ürünün kodu `PVC`, `MDF` kategorisindeki
-  // 11 ürünün kodu `MDF`'dir. Bu nedenle kod benzersizliği zorlanmaz; aksi halde
-  // mevcut ürünlerin büyük kısmı admin'den düzenlenemez hale gelir.
+  // `products.code` bir seri/malzeme kodu olduÄŸu iÃ§in **tekil deÄŸildir**:
+  // Ã¶rn. `PVC KENAR` kategorisindeki 105 Ã¼rÃ¼nÃ¼n kodu `PVC`, `MDF` kategorisindeki
+  // 11 Ã¼rÃ¼nÃ¼n kodu `MDF`'dir. Bu nedenle kod benzersizliÄŸi zorlanmaz; aksi halde
+  // mevcut Ã¼rÃ¼nlerin bÃ¼yÃ¼k kÄ±smÄ± admin'den dÃ¼zenlenemez hale gelir.
   //
-  // Korunan tek kural: aynı kategori + kod + ad ile **ikinci bir kayıt
-  // açılamaz** (41 saniye arayla oluşan kazara çift kayıtları engeller).
-  // Düzenleme bu kontrolde kendi kaydı hariç tutulur.
+  // Korunan tek kural: aynÄ± kategori + kod + ad ile **ikinci bir kayÄ±t
+  // aÃ§Ä±lamaz** (41 saniye arayla oluÅŸan kazara Ã§ift kayÄ±tlarÄ± engeller).
+  // DÃ¼zenleme bu kontrolde kendi kaydÄ± hariÃ§ tutulur.
   const dupes = await db
     .select({ id: products.id })
     .from(products)
@@ -472,7 +744,7 @@ export async function saveProduct(
   if (dupes.some((d) => d.id !== id)) {
     return {
       ok: false,
-      error: `Bu kategoride aynı kod ve adla bir ürün zaten var: "${cat} / ${code} / ${name}". Ürün kodları seri kodu olduğu için farklı ürünler aynı kodu kullanabilir, ancak aynı üçlü tekrar edemez.`,
+      error: `Bu kategoride aynÄ± kod ve adla bir Ã¼rÃ¼n zaten var: "${cat} / ${code} / ${name}". ÃœrÃ¼n kodlarÄ± seri kodu olduÄŸu iÃ§in farklÄ± Ã¼rÃ¼nler aynÄ± kodu kullanabilir, ancak aynÄ± Ã¼Ã§lÃ¼ tekrar edemez.`,
     };
   }
 
@@ -568,7 +840,7 @@ export async function saveProduct(
     for (const key of oldKeys) {
       if (!next.has(key)) await deleteObject(key);
     }
-    await logActivity(admin, 'update', 'product', id, `Ürün güncellendi: ${name}`);
+    await logActivity(admin, 'update', 'product', id, `ÃœrÃ¼n gÃ¼ncellendi: ${name}`);
     await flushSiteCaches();
     return { ok: true, id };
   }
@@ -605,7 +877,7 @@ export async function saveProduct(
     })
     .returning({ id: products.id });
 
-  await logActivity(admin, 'create', 'product', inserted[0]?.id, `Ürün eklendi: ${name}`);
+  await logActivity(admin, 'create', 'product', inserted[0]?.id, `ÃœrÃ¼n eklendi: ${name}`);
   await flushSiteCaches();
   return { ok: true, id: inserted[0]?.id };
 }
@@ -613,8 +885,8 @@ export async function saveProduct(
 export async function deleteProduct(id: string): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireOwner();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
-  if (!isUuid(id)) return { ok: false, error: 'Geçersiz ürün kimliği.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  if (!isUuid(id)) return { ok: false, error: 'GeÃ§ersiz Ã¼rÃ¼n kimliÄŸi.' };
 
   const prev = await db
     .select({ img: products.img, name: products.name })
@@ -628,7 +900,7 @@ export async function deleteProduct(id: string): Promise<{ ok: boolean; error?: 
   await db.delete(products).where(eq(products.id, id));
   for (const key of keys) await deleteObject(key);
 
-  await logActivity(admin, 'delete', 'product', id, `Ürün silindi: ${prev[0]?.name ?? id}`);
+  await logActivity(admin, 'delete', 'product', id, `ÃœrÃ¼n silindi: ${prev[0]?.name ?? id}`);
   await flushSiteCaches();
   return { ok: true };
 }
@@ -639,8 +911,8 @@ export async function setProductActive(
 ): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
-  if (!isUuid(id)) return { ok: false, error: 'Geçersiz ürün kimliği.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  if (!isUuid(id)) return { ok: false, error: 'GeÃ§ersiz Ã¼rÃ¼n kimliÄŸi.' };
   await db
     .update(products)
     .set({ isActive: !!isActive, updatedAt: new Date() })
@@ -650,7 +922,7 @@ export async function setProductActive(
     'update',
     'product',
     id,
-    isActive ? 'Ürün aktifleştirildi' : 'Ürün pasifleştirildi',
+    isActive ? 'ÃœrÃ¼n aktifleÅŸtirildi' : 'ÃœrÃ¼n pasifleÅŸtirildi',
   );
   await flushSiteCaches();
   return { ok: true };
@@ -675,7 +947,13 @@ export async function bulkDeleteProducts(ids: string[]): Promise<{ ok: boolean; 
     for (const key of keys) await deleteObject(key);
   }
   await db.delete(products).where(inArray(products.id, cleanIds));
-  await logActivity(admin, 'delete', 'product', undefined, `${cleanIds.length} ürün toplu silindi`);
+  await logActivity(
+    admin,
+    'delete',
+    'product',
+    undefined,
+    `${cleanIds.length} Ã¼rÃ¼n toplu silindi`,
+  );
   await flushSiteCaches();
   return { ok: true, deleted: cleanIds.length };
 }
@@ -687,25 +965,25 @@ export interface ImportResult {
   updated: number;
 }
 
-/** CSV içe aktarma: `code` ile eşleşeni günceller, yoksa ekler. */
+/** CSV iÃ§e aktarma: `code` ile eÅŸleÅŸeni gÃ¼nceller, yoksa ekler. */
 export async function importProductsCsv(csv: string, dryRun = true): Promise<ImportResult> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.', created: 0, updated: 0 };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.', created: 0, updated: 0 };
 
-  // Kötüye kullanımı önle: sınırsız CSV tek çağrıda DB'yi kilitleyemesin.
+  // KÃ¶tÃ¼ye kullanÄ±mÄ± Ã¶nle: sÄ±nÄ±rsÄ±z CSV tek Ã§aÄŸrÄ±da DB'yi kilitleyemesin.
   const MAX_CSV_BYTES = 5 * 1024 * 1024;
   const MAX_CSV_ROWS = 5000;
   if (csv.length > MAX_CSV_BYTES) {
-    return { ok: false, error: 'CSV çok büyük (en fazla 5 MB).', created: 0, updated: 0 };
+    return { ok: false, error: 'CSV Ã§ok bÃ¼yÃ¼k (en fazla 5 MB).', created: 0, updated: 0 };
   }
 
   const rows = parseCsv(csv);
-  if (rows.length === 0) return { ok: false, error: 'Dosya boş.', created: 0, updated: 0 };
+  if (rows.length === 0) return { ok: false, error: 'Dosya boÅŸ.', created: 0, updated: 0 };
   if (rows.length - 1 > MAX_CSV_ROWS) {
     return {
       ok: false,
-      error: `En fazla ${MAX_CSV_ROWS} satır içe aktarılabilir.`,
+      error: `En fazla ${MAX_CSV_ROWS} satÄ±r iÃ§e aktarÄ±labilir.`,
       created: 0,
       updated: 0,
     };
@@ -719,7 +997,7 @@ export async function importProductsCsv(csv: string, dryRun = true): Promise<Imp
   if (iCode === -1 || iName === -1 || iCat === -1) {
     return {
       ok: false,
-      error: 'CSV başlığı code,name,cat en az içermeli.',
+      error: 'CSV baÅŸlÄ±ÄŸÄ± code,name,cat en az iÃ§ermeli.',
       created: 0,
       updated: 0,
     };
@@ -736,7 +1014,7 @@ export async function importProductsCsv(csv: string, dryRun = true): Promise<Imp
   let created = 0;
   let updated = 0;
 
-  // Mevcut ürünleri tek sorguda çek (satır başına SELECT = N+1 önlenir).
+  // Mevcut Ã¼rÃ¼nleri tek sorguda Ã§ek (satÄ±r baÅŸÄ±na SELECT = N+1 Ã¶nlenir).
   const existingRows = await db
     .select({ id: products.id, code: products.code, cat: products.cat, name: products.name })
     .from(products);
@@ -754,7 +1032,10 @@ export async function importProductsCsv(csv: string, dryRun = true): Promise<Imp
       const face = iFace >= 0 ? (r[iFace] ?? '').trim() || null : null;
       const imgRaw = iImg >= 0 ? (r[iImg] ?? '').trim() : '';
       const img = imgRaw
-        ? (toObjectKey(imgRaw) ?? (/^(https?:\/\/|\/)/i.test(imgRaw) && !imgRaw.startsWith('data:') ? imgRaw.slice(0, 2048) : null))
+        ? (toObjectKey(imgRaw) ??
+          (/^(https?:\/\/|\/)/i.test(imgRaw) && !imgRaw.startsWith('data:')
+            ? imgRaw.slice(0, 2048)
+            : null))
         : null;
       const isActive =
         iActive >= 0 ? !/^(0|false|pasif|hayir)$/i.test((r[iActive] ?? '').trim()) : true;
@@ -763,10 +1044,10 @@ export async function importProductsCsv(csv: string, dryRun = true): Promise<Imp
       const catEn = iCatEn >= 0 ? (r[iCatEn] ?? '').trim() || null : null;
       const catAr = iCatAr >= 0 ? (r[iCatAr] ?? '').trim() || null : null;
       const availabilityStatus =
-        iAvailability >= 0 ? parseAvailabilityStatus(r[iAvailability]) ?? null : undefined;
+        iAvailability >= 0 ? (parseAvailabilityStatus(r[iAvailability]) ?? null) : undefined;
 
-      // Eşleştirme `code` ile yapılırsa seri kodlu ürünler çakışır (105 ürünün
-      // kodu `PVC`); bu satırın adını ve kategorisini de eşleştirmeye katıyoruz.
+      // EÅŸleÅŸtirme `code` ile yapÄ±lÄ±rsa seri kodlu Ã¼rÃ¼nler Ã§akÄ±ÅŸÄ±r (105 Ã¼rÃ¼nÃ¼n
+      // kodu `PVC`); bu satÄ±rÄ±n adÄ±nÄ± ve kategorisini de eÅŸleÅŸtirmeye katÄ±yoruz.
       const existingId = existingMap.get(`${code}\u0000${cat}\u0000${name}`);
       if (existingId) {
         updated++;
@@ -813,7 +1094,7 @@ export async function importProductsCsv(csv: string, dryRun = true): Promise<Imp
       'update',
       'product',
       undefined,
-      `CSV içe aktarma: ${created} yeni, ${updated} güncelleme`,
+      `CSV iÃ§e aktarma: ${created} yeni, ${updated} gÃ¼ncelleme`,
     );
     await flushSiteCaches();
   }
@@ -846,13 +1127,13 @@ export async function saveCampaign(
 ): Promise<{ ok: boolean; error?: string; id?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
 
   const id = typeof input.id === 'string' && input.id.trim() ? input.id.trim() : undefined;
-  if (id && !isUuid(id)) return { ok: false, error: 'Geçersiz kampanya kimliği.' };
+  if (id && !isUuid(id)) return { ok: false, error: 'GeÃ§ersiz kampanya kimliÄŸi.' };
 
   const title = trimStr(input.title, 200);
-  if (!title) return { ok: false, error: 'Başlık zorunludur.' };
+  if (!title) return { ok: false, error: 'BaÅŸlÄ±k zorunludur.' };
 
   const imageInput = trimStr(input.imageUrl, 2048);
   const startsAt = input.startsAt ? new Date(input.startsAt) : null;
@@ -864,7 +1145,7 @@ export async function saveCampaign(
       ? (toObjectKey(imageInput) ?? (/^(https?:\/\/|\/)/i.test(imageInput) ? imageInput : null))
       : null,
     linkUrl: safeHref(input.linkUrl) || null,
-    linkLabel: trimStr(input.linkLabel, 80) || 'İncele',
+    linkLabel: trimStr(input.linkLabel, 80) || 'Ä°ncele',
     sortOrder: safeSortOrder(input.sortOrder),
     isActive: !!input.isActive,
     startsAt: startsAt && !Number.isNaN(startsAt.getTime()) ? startsAt : null,
@@ -879,7 +1160,7 @@ export async function saveCampaign(
 
   if (id) {
     await db.update(campaigns).set(payload).where(eq(campaigns.id, id));
-    await logActivity(admin, 'update', 'campaign', id, `Kampanya güncellendi: ${title}`);
+    await logActivity(admin, 'update', 'campaign', id, `Kampanya gÃ¼ncellendi: ${title}`);
     await flushSiteCaches();
     return { ok: true, id };
   }
@@ -893,8 +1174,8 @@ export async function saveCampaign(
 export async function deleteCampaign(id: string): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireOwner();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
-  if (!isUuid(id)) return { ok: false, error: 'Geçersiz kampanya kimliği.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  if (!isUuid(id)) return { ok: false, error: 'GeÃ§ersiz kampanya kimliÄŸi.' };
 
   const prev = await db
     .select({ imageUrl: campaigns.imageUrl, title: campaigns.title })
@@ -939,13 +1220,13 @@ export async function saveCatalog(
 ): Promise<{ ok: boolean; error?: string; id?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
 
   const id = typeof input.id === 'string' && input.id.trim() ? input.id.trim() : undefined;
-  if (id && !isUuid(id)) return { ok: false, error: 'Geçersiz katalog kimliği.' };
+  if (id && !isUuid(id)) return { ok: false, error: 'GeÃ§ersiz katalog kimliÄŸi.' };
 
   const title = trimStr(input.title, 200);
-  if (!title) return { ok: false, error: 'Başlık zorunludur.' };
+  if (!title) return { ok: false, error: 'BaÅŸlÄ±k zorunludur.' };
   const slug = trimStr(input.slug, 200) || slugifyCatalog(title) || crypto.randomUUID();
 
   const coverInput = trimStr(input.cover, 2048);
@@ -954,7 +1235,10 @@ export async function saveCatalog(
     slug,
     title,
     description: optStr(input.description, 4000),
-    year: Number.isFinite(Number(input.year)) && Number(input.year) > 0 ? Math.trunc(Number(input.year)) : null,
+    year:
+      Number.isFinite(Number(input.year)) && Number(input.year) > 0
+        ? Math.trunc(Number(input.year))
+        : null,
     cover: coverInput
       ? (toObjectKey(coverInput) ?? (/^(https?:\/\/|\/)/i.test(coverInput) ? coverInput : null))
       : null,
@@ -975,7 +1259,7 @@ export async function saveCatalog(
 
   if (id) {
     await db.update(catalogs).set(payload).where(eq(catalogs.id, id));
-    await logActivity(admin, 'update', 'catalog', id, `Katalog güncellendi: ${title}`);
+    await logActivity(admin, 'update', 'catalog', id, `Katalog gÃ¼ncellendi: ${title}`);
     await flushSiteCaches();
     return { ok: true, id };
   }
@@ -989,8 +1273,8 @@ export async function saveCatalog(
 export async function deleteCatalog(id: string): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireOwner();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
-  if (!isUuid(id)) return { ok: false, error: 'Geçersiz katalog kimliği.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  if (!isUuid(id)) return { ok: false, error: 'GeÃ§ersiz katalog kimliÄŸi.' };
 
   const prev = await db
     .select({ cover: catalogs.cover, pdfUrl: catalogs.pdfUrl, title: catalogs.title })
@@ -1036,10 +1320,10 @@ export async function saveCategory(
 ): Promise<{ ok: boolean; error?: string; id?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
 
   const id = typeof input.id === 'string' && input.id.trim() ? input.id.trim() : undefined;
-  if (id && !isUuid(id)) return { ok: false, error: 'Geçersiz kategori kimliği.' };
+  if (id && !isUuid(id)) return { ok: false, error: 'GeÃ§ersiz kategori kimliÄŸi.' };
 
   const name = trimStr(input.name, 200);
   if (!name) return { ok: false, error: 'Ad zorunludur.' };
@@ -1061,9 +1345,7 @@ export async function saveCategory(
     thumbnail: thumb
       ? (toObjectKey(thumb) ?? (/^(https?:\/\/|\/)/i.test(thumb) ? thumb : null))
       : null,
-    heroImage: hero
-      ? (toObjectKey(hero) ?? (/^(https?:\/\/|\/)/i.test(hero) ? hero : null))
-      : null,
+    heroImage: hero ? (toObjectKey(hero) ?? (/^(https?:\/\/|\/)/i.test(hero) ? hero : null)) : null,
     featured: !!input.featured,
     sortOrder: safeSortOrder(input.sortOrder),
     isActive: !!input.isActive,
@@ -1073,7 +1355,7 @@ export async function saveCategory(
 
   if (id) {
     await db.update(categories).set(payload).where(eq(categories.id, id));
-    await logActivity(admin, 'update', 'category', id, `Kategori güncellendi: ${name}`);
+    await logActivity(admin, 'update', 'category', id, `Kategori gÃ¼ncellendi: ${name}`);
     await flushSiteCaches();
     return { ok: true, id };
   }
@@ -1089,9 +1371,9 @@ export type DeleteCategoryMode = 'block' | 'cascade' | 'deactivate';
 export interface DeleteCategoryResult {
   ok: boolean;
   error?: string;
-  /** Engellendiğinde/uyarıda bağlı ürün sayısı. */
+  /** EngellendiÄŸinde/uyarÄ±da baÄŸlÄ± Ã¼rÃ¼n sayÄ±sÄ±. */
   productCount?: number;
-  /** Kullanıcıya gösterilecek örnek ürün adları. */
+  /** KullanÄ±cÄ±ya gÃ¶sterilecek Ã¶rnek Ã¼rÃ¼n adlarÄ±. */
   samples?: string[];
 }
 
@@ -1104,11 +1386,11 @@ interface CategoryProductRow {
 }
 
 /**
- * Bir kategoriye bağlı ürünleri aynı normalizasyonla bulur.
+ * Bir kategoriye baÄŸlÄ± Ã¼rÃ¼nleri aynÄ± normalizasyonla bulur.
  *
- * `products.cat` düz metin ve aynı kategoriyi farklı yazımlarla tutuyor
- * ("PVC KENAR", "MDF LAM"/"MDFLAM"). `fetchCategories()` ile aynı
- * `categorySlugOf()` kullanılır; aksi halde burada 0 bulunan kategori
+ * `products.cat` dÃ¼z metin ve aynÄ± kategoriyi farklÄ± yazÄ±mlarla tutuyor
+ * ("PVC KENAR", "MDF LAM"/"MDFLAM"). `fetchCategories()` ile aynÄ±
+ * `categorySlugOf()` kullanÄ±lÄ±r; aksi halde burada 0 bulunan kategori
  * vitrinden kaybolmaz.
  */
 async function findProductsInCategory(slug: string): Promise<CategoryProductRow[]> {
@@ -1131,14 +1413,14 @@ async function findProductsInCategory(slug: string): Promise<CategoryProductRow[
 /**
  * Kategori siler.
  *
- * - `block`: bağlı ürün varsa silmez, sayı ve örnekleri döndürür (varsayılan).
- * - `cascade`: önce bağlı ürünleri (ve görsellerini) siler, sonra kategoriyi.
- * - `deactivate`: ürünlere dokunmaz, kategoriyi pasifleştirir; vitrinden
- *   çıkar ama veri ve geçmiş teklifler korunur.
+ * - `block`: baÄŸlÄ± Ã¼rÃ¼n varsa silmez, sayÄ± ve Ã¶rnekleri dÃ¶ndÃ¼rÃ¼r (varsayÄ±lan).
+ * - `cascade`: Ã¶nce baÄŸlÄ± Ã¼rÃ¼nleri (ve gÃ¶rsellerini) siler, sonra kategoriyi.
+ * - `deactivate`: Ã¼rÃ¼nlere dokunmaz, kategoriyi pasifleÅŸtirir; vitrinden
+ *   Ã§Ä±kar ama veri ve geÃ§miÅŸ teklifler korunur.
  *
- * Önceden kategori satırı silinip ürünler `cat` metniyle başıboş bırakılıyordu;
- * `fetchCategories()` listeyi ürünlerden türettiği için kategori "silinince"
- * geri doğuyordu.
+ * Ã–nceden kategori satÄ±rÄ± silinip Ã¼rÃ¼nler `cat` metniyle baÅŸÄ±boÅŸ bÄ±rakÄ±lÄ±yordu;
+ * `fetchCategories()` listeyi Ã¼rÃ¼nlerden tÃ¼rettiÄŸi iÃ§in kategori "silinince"
+ * geri doÄŸuyordu.
  */
 export async function deleteCategory(
   id: string,
@@ -1146,10 +1428,10 @@ export async function deleteCategory(
 ): Promise<DeleteCategoryResult> {
   const admin = await requireOwner();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
-  if (!isUuid(id)) return { ok: false, error: 'Geçersiz kategori kimliği.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  if (!isUuid(id)) return { ok: false, error: 'GeÃ§ersiz kategori kimliÄŸi.' };
   if (mode !== 'block' && mode !== 'cascade' && mode !== 'deactivate') {
-    return { ok: false, error: 'Geçersiz silme modu.' };
+    return { ok: false, error: 'GeÃ§ersiz silme modu.' };
   }
 
   const prev = await db
@@ -1164,18 +1446,20 @@ export async function deleteCategory(
     .limit(1);
 
   const row = prev[0];
-  if (!row) return { ok: false, error: 'Kategori bulunamadı.' };
+  if (!row) return { ok: false, error: 'Kategori bulunamadÄ±.' };
 
   const name = row.name ?? '';
   const slug = row.slug || categorySlugOf(name);
   const linked = await findProductsInCategory(slug);
   const count = linked.length;
-  const samples = linked.slice(0, 3).map((p) => `${p.name ?? '—'}${p.code ? ` (${p.code})` : ''}`);
+  const samples = linked
+    .slice(0, 3)
+    .map((p) => `${p.name ?? 'â€”'}${p.code ? ` (${p.code})` : ''}`);
 
   if (mode === 'block' && count > 0) {
     return {
       ok: false,
-      error: `"${name}" kategorisinde ${count} ürün var. Kategoriyi silmek için ürünleri silin veya kategoriyi pasifleştirin.`,
+      error: `"${name}" kategorisinde ${count} Ã¼rÃ¼n var. Kategoriyi silmek iÃ§in Ã¼rÃ¼nleri silin veya kategoriyi pasifleÅŸtirin.`,
       productCount: count,
       samples,
     };
@@ -1193,7 +1477,7 @@ export async function deleteCategory(
       'delete',
       'category',
       id,
-      `${count} ürün silindi, kategori silindi: ${name}`,
+      `${count} Ã¼rÃ¼n silindi, kategori silindi: ${name}`,
     );
   }
 
@@ -1204,7 +1488,7 @@ export async function deleteCategory(
       'update',
       'category',
       id,
-      `Kategori pasifleştirildi (${count} ürün korundu): ${name}`,
+      `Kategori pasifleÅŸtirildi (${count} Ã¼rÃ¼n korundu): ${name}`,
     );
     await flushSiteCaches();
     return { ok: true, productCount: count, samples };
@@ -1243,10 +1527,10 @@ export async function saveBrand(
 ): Promise<{ ok: boolean; error?: string; id?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
 
   const id = typeof input.id === 'string' && input.id.trim() ? input.id.trim() : undefined;
-  if (id && !isUuid(id)) return { ok: false, error: 'Geçersiz marka kimliği.' };
+  if (id && !isUuid(id)) return { ok: false, error: 'GeÃ§ersiz marka kimliÄŸi.' };
 
   const name = trimStr(input.name, 200);
   if (!name) return { ok: false, error: 'Ad zorunludur.' };
@@ -1266,7 +1550,7 @@ export async function saveBrand(
 
   if (id) {
     await db.update(brands).set(payload).where(eq(brands.id, id));
-    await logActivity(admin, 'update', 'brand', id, `Marka güncellendi: ${name}`);
+    await logActivity(admin, 'update', 'brand', id, `Marka gÃ¼ncellendi: ${name}`);
     await flushSiteCaches();
     return { ok: true, id };
   }
@@ -1280,8 +1564,8 @@ export async function saveBrand(
 export async function deleteBrand(id: string): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireOwner();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
-  if (!isUuid(id)) return { ok: false, error: 'Geçersiz marka kimliği.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  if (!isUuid(id)) return { ok: false, error: 'GeÃ§ersiz marka kimliÄŸi.' };
 
   const prev = await db
     .select({ logo: brands.logo, name: brands.name })
@@ -1297,7 +1581,7 @@ export async function deleteBrand(id: string): Promise<{ ok: boolean; error?: st
   return { ok: true };
 }
 
-/* ---------------- İçerik ---------------- */
+/* ---------------- Ä°Ã§erik ---------------- */
 export interface ContentBlockInput {
   key: string;
   title: string;
@@ -1317,11 +1601,11 @@ export async function saveContentBlock(
 ): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
 
   const key = trimStr(input.key, 100);
-  if (!key) return { ok: false, error: 'Blok anahtarı zorunludur.' };
-  if (!/^[a-z0-9_.:-]{1,100}$/i.test(key)) return { ok: false, error: 'Geçersiz blok anahtarı.' };
+  if (!key) return { ok: false, error: 'Blok anahtarÄ± zorunludur.' };
+  if (!/^[a-z0-9_.:-]{1,100}$/i.test(key)) return { ok: false, error: 'GeÃ§ersiz blok anahtarÄ±.' };
 
   const values = {
     key,
@@ -1345,7 +1629,7 @@ export async function saveContentBlock(
       set: { ...values, updatedAt: new Date() },
     });
 
-  await logActivity(admin, 'update', 'content', key, `İçerik bloğu güncellendi: ${key}`);
+  await logActivity(admin, 'update', 'content', key, `Ä°Ã§erik bloÄŸu gÃ¼ncellendi: ${key}`);
   await flushSiteCaches();
   return { ok: true };
 }
@@ -1373,13 +1657,13 @@ export async function saveContentItem(
 ): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
 
   const id = typeof input.id === 'string' && input.id.trim() ? input.id.trim() : undefined;
-  if (id && !isUuid(id)) return { ok: false, error: 'Geçersiz içerik kimliği.' };
+  if (id && !isUuid(id)) return { ok: false, error: 'GeÃ§ersiz iÃ§erik kimliÄŸi.' };
 
   const blockKey = trimStr(input.blockKey, 100);
-  if (!blockKey) return { ok: false, error: 'Blok anahtarı zorunludur.' };
+  if (!blockKey) return { ok: false, error: 'Blok anahtarÄ± zorunludur.' };
 
   const imageInput = trimStr(input.imageUrl, 2048);
   const payload = {
@@ -1412,7 +1696,7 @@ export async function saveContentItem(
     'update',
     'content',
     blockKey,
-    `İçerik öğesi kaydedildi (${blockKey})`,
+    `Ä°Ã§erik Ã¶ÄŸesi kaydedildi (${blockKey})`,
   );
   await flushSiteCaches();
   return { ok: true };
@@ -1421,8 +1705,8 @@ export async function saveContentItem(
 export async function deleteContentItem(id: string): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireOwner();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
-  if (!isUuid(id)) return { ok: false, error: 'Geçersiz içerik kimliği.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  if (!isUuid(id)) return { ok: false, error: 'GeÃ§ersiz iÃ§erik kimliÄŸi.' };
 
   const prev = await db
     .select({ imageUrl: contentItems.imageUrl })
@@ -1434,12 +1718,12 @@ export async function deleteContentItem(id: string): Promise<{ ok: boolean; erro
   const url = prev[0]?.imageUrl;
   const key = url ? toObjectKey(url) : null;
   if (key) await deleteObject(key);
-  await logActivity(admin, 'delete', 'content', id, 'İçerik öğesi silindi');
+  await logActivity(admin, 'delete', 'content', id, 'Ä°Ã§erik Ã¶ÄŸesi silindi');
   await flushSiteCaches();
   return { ok: true };
 }
 
-/* ---------------- Hakkımızda içeriği (yapılandırılmış) ---------------- */
+/* ---------------- HakkÄ±mÄ±zda iÃ§eriÄŸi (yapÄ±landÄ±rÄ±lmÄ±ÅŸ) ---------------- */
 
 export interface AboutStatInput {
   value: string;
@@ -1470,17 +1754,17 @@ export interface AboutInput {
   timeline: AboutMilestoneInput[];
 }
 
-/** Hakkımızda içeriğini (istatistik/değer/zaman çizelgesi) topluca kaydeder. */
+/** HakkÄ±mÄ±zda iÃ§eriÄŸini (istatistik/deÄŸer/zaman Ã§izelgesi) topluca kaydeder. */
 export async function saveAboutContent(
   input: AboutInput,
 ): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
 
   const KEY = 'about';
 
-  // Mevcut about öğelerini değiştir.
+  // Mevcut about Ã¶ÄŸelerini deÄŸiÅŸtir.
   const rows: (typeof contentItems.$inferInsert)[] = [];
   let order = 0;
 
@@ -1540,22 +1824,22 @@ export async function saveAboutContent(
     });
   }
 
-  // Blok + öğe değişimini tek transaction'da yap (kısmi hata veri kaybı yaratmasın).
+  // Blok + Ã¶ÄŸe deÄŸiÅŸimini tek transaction'da yap (kÄ±smi hata veri kaybÄ± yaratmasÄ±n).
   await db.transaction(async (tx) => {
     await tx
       .insert(contentBlocks)
-      .values({ key: KEY, title: 'Hakkımızda', isActive: true, updatedAt: new Date() })
+      .values({ key: KEY, title: 'HakkÄ±mÄ±zda', isActive: true, updatedAt: new Date() })
       .onConflictDoNothing({ target: contentBlocks.key });
     await tx.delete(contentItems).where(eq(contentItems.blockKey, KEY));
     if (rows.length > 0) await tx.insert(contentItems).values(rows);
   });
 
-  await logActivity(admin, 'update', 'content', KEY, 'Hakkımızda içeriği güncellendi');
+  await logActivity(admin, 'update', 'content', KEY, 'HakkÄ±mÄ±zda iÃ§eriÄŸi gÃ¼ncellendi');
   await flushSiteCaches();
   return { ok: true };
 }
 
-/* ---------------- Toplu çeviri ---------------- */
+/* ---------------- Toplu Ã§eviri ---------------- */
 
 export type TranslationKind = 'product' | 'category' | 'campaign' | 'catalog' | 'content';
 
@@ -1565,14 +1849,14 @@ export interface TranslationUpdate {
   fields: Record<string, string>;
 }
 
-/** Toplu çeviri aracından tek bir kaydın çeviri alanlarını günceller. */
+/** Toplu Ã§eviri aracÄ±ndan tek bir kaydÄ±n Ã§eviri alanlarÄ±nÄ± gÃ¼nceller. */
 export async function saveTranslations(
   updates: TranslationUpdate[],
 ): Promise<{ ok: boolean; saved: number; error?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, saved: 0, error: 'Veritabanı bağlantısı yok.' };
-  if (!Array.isArray(updates)) return { ok: false, saved: 0, error: 'Geçersiz veri.' };
+  if (!db) return { ok: false, saved: 0, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  if (!Array.isArray(updates)) return { ok: false, saved: 0, error: 'GeÃ§ersiz veri.' };
 
   const tables = {
     product: products,
@@ -1606,7 +1890,7 @@ export async function saveTranslations(
       await db.update(table).set(set).where(eq(table.id, u.id));
       saved++;
     } catch {
-      // tek kayıt hatası akışı bozmasın
+      // tek kayÄ±t hatasÄ± akÄ±ÅŸÄ± bozmasÄ±n
     }
   }
 
@@ -1615,7 +1899,7 @@ export async function saveTranslations(
     'update',
     'translation',
     undefined,
-    `Toplu çeviri: ${saved} kayıt güncellendi`,
+    `Toplu Ã§eviri: ${saved} kayÄ±t gÃ¼ncellendi`,
   );
   await flushSiteCaches();
   return { ok: true, saved };
@@ -1626,8 +1910,8 @@ export async function saveTranslations(
 export async function deleteQuoteRequest(id: string): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireOwner();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
-  if (!isUuid(id)) return { ok: false, error: 'Geçersiz talep kimliği.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  if (!isUuid(id)) return { ok: false, error: 'GeÃ§ersiz talep kimliÄŸi.' };
 
   await db.delete(quoteRequests).where(eq(quoteRequests.id, id));
   await logActivity(admin, 'delete', 'quote', id, 'Teklif talebi silindi');
@@ -1641,9 +1925,9 @@ export async function updateQuoteStatus(
 ): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
-  if (!isUuid(id)) return { ok: false, error: 'Geçersiz talep kimliği.' };
-  if (!isQuoteStatus(status)) return { ok: false, error: 'Geçersiz durum.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  if (!isUuid(id)) return { ok: false, error: 'GeÃ§ersiz talep kimliÄŸi.' };
+  if (!isQuoteStatus(status)) return { ok: false, error: 'GeÃ§ersiz durum.' };
 
   await db
     .update(quoteRequests)
@@ -1660,14 +1944,14 @@ export async function updateQuoteNote(
 ): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireAdminUser();
   const db = getDb();
-  if (!db) return { ok: false, error: 'Veritabanı bağlantısı yok.' };
-  if (!isUuid(id)) return { ok: false, error: 'Geçersiz talep kimliği.' };
+  if (!db) return { ok: false, error: 'VeritabanÄ± baÄŸlantÄ±sÄ± yok.' };
+  if (!isUuid(id)) return { ok: false, error: 'GeÃ§ersiz talep kimliÄŸi.' };
 
   await db
     .update(quoteRequests)
     .set({ internalNote: optStr(internalNote, 5000), updatedAt: new Date() })
     .where(eq(quoteRequests.id, id));
-  await logActivity(admin, 'update', 'quote', id, 'Teklif dahili notu güncellendi');
+  await logActivity(admin, 'update', 'quote', id, 'Teklif dahili notu gÃ¼ncellendi');
   revalidatePath('/admin/teklifler');
   return { ok: true };
 }

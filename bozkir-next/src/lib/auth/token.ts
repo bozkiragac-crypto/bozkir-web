@@ -29,6 +29,7 @@ export interface SessionPayload {
   email?: string;
   name: string;
   role: string;
+  sv: number;
   admin: true;
 }
 
@@ -69,7 +70,9 @@ function getSecret(): Uint8Array {
   }
 
   if (!isProd && secret.length < MIN_SECRET_LENGTH) {
-    console.warn(`[auth] AUTH_SECRET en az ${MIN_SECRET_LENGTH} karakter olmal?d?r (production gereksinimi).`);
+    console.warn(
+      `[auth] AUTH_SECRET en az ${MIN_SECRET_LENGTH} karakter olmal?d?r (production gereksinimi).`,
+    );
   }
 
   return new TextEncoder().encode(secret);
@@ -103,6 +106,7 @@ export async function verifySessionToken(token?: string | null): Promise<Session
       email: typeof payload.email === 'string' ? payload.email : undefined,
       name: typeof payload.name === 'string' ? payload.name : '',
       role: typeof payload.role === 'string' ? payload.role : 'owner',
+      sv: typeof payload.sv === 'number' && Number.isFinite(payload.sv) ? payload.sv : 0,
       admin: true,
     };
   } catch {

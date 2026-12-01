@@ -111,9 +111,7 @@ try {
     } else {
       for (const row of rows.rows) {
         const lock =
-          row.locked_until && new Date(row.locked_until).getTime() > Date.now()
-            ? ' KİLİTLİ'
-            : '';
+          row.locked_until && new Date(row.locked_until).getTime() > Date.now() ? ' KİLİTLİ' : '';
         console.log(
           `${row.username} | ${row.role} | ${row.is_active ? 'aktif' : 'pasif'} | 2FA: ${
             row.totp_enabled ? 'açık' : 'kapalı'
@@ -163,9 +161,7 @@ try {
   const target = found.rows[0];
 
   if (!target && !opts.create) {
-    console.error(
-      `HATA: "${identifier}" bulunamadı. Yeni owner oluşturmak için --create ekleyin.`,
-    );
+    console.error(`HATA: "${identifier}" bulunamadı. Yeni owner oluşturmak için --create ekleyin.`);
     const rows = await client.query('SELECT username FROM admin_users ORDER BY username');
     if (rows.rowCount) {
       console.error(`Mevcut hesaplar: ${rows.rows.map((r) => r.username).join(', ')}`);
@@ -211,22 +207,20 @@ try {
            failed_attempts = 0,
            locked_until = NULL,
            is_active = CASE WHEN $3 THEN TRUE ELSE is_active END,
-           totp_secret = CASE WHEN $4 THEN NULL ELSE totp_secret END,
-           totp_enabled = CASE WHEN $4 THEN FALSE ELSE totp_enabled END
+           totp_secret = NULL,
+           totp_enabled = FALSE,
+           must_change_password = TRUE,
+           session_version = session_version + 1
        WHERE id = $1`,
-      [target.id, hash, opts.activate, opts.reset2fa],
+      [target.id, hash, opts.activate],
     );
+    await client.query(`DELETE FROM admin_recovery_codes WHERE user_id = $1`, [target.id]);
   } else {
     const inserted = await client.query(
       `INSERT INTO admin_users (username, email, name, role, is_active, password_hash)
        VALUES ($1, $2, $3, 'owner', TRUE, $4)
        RETURNING id`,
-      [
-        identifier,
-        opts.email.trim().toLowerCase() || null,
-        opts.name.trim() || identifier,
-        hash,
-      ],
+      [identifier, opts.email.trim().toLowerCase() || null, opts.name.trim() || identifier, hash],
     );
     userId = inserted.rows[0].id;
   }

@@ -10,7 +10,11 @@ export default async function AdminUsersPage() {
   const session = await getSession();
   const db = getDb();
   if (!db || !session) {
-    return <p className="rounded-lg border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">Veritabanı bağlantısı yok.</p>;
+    return (
+      <p className="rounded-lg border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">
+        Veritabanı bağlantısı yok.
+      </p>
+    );
   }
 
   if (session.role !== 'owner') {
@@ -37,6 +41,7 @@ export default async function AdminUsersPage() {
         role: u.role,
         isActive: u.isActive,
         totpEnabled: u.totpEnabled,
+        mustChangePassword: u.mustChangePassword,
         lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,
       }))}
     />

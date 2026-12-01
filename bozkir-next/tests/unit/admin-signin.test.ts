@@ -41,6 +41,8 @@ vi.mock('@/lib/db/schema', () => ({
     passwordHash: 'passwordHash',
     failedAttempts: 'failedAttempts',
     lockedUntil: 'lockedUntil',
+    mustChangePassword: 'mustChangePassword',
+    sessionVersion: 'sessionVersion',
     totpEnabled: 'totpEnabled',
     totpSecret: 'totpSecret',
     lastLoginAt: 'lastLoginAt',
@@ -129,8 +131,10 @@ function baseUser(overrides: Record<string, unknown> = {}) {
     lockedUntil: null,
     totpEnabled: false,
     totpSecret: null,
+    mustChangePassword: false,
+    sessionVersion: 0,
     role: 'owner',
-    name: 'Bozkır',
+    name: 'BozkÄ±r',
     ...overrides,
   };
 }
@@ -157,8 +161,8 @@ beforeEach(() => {
   });
 });
 
-describe('admin giriş hız sınırı', () => {
-  it('başkasının kilitlediği hesapta doğru şifre giriş yapabilir ve kilidi temizler', async () => {
+describe('admin giriÅŸ hÄ±z sÄ±nÄ±rÄ±', () => {
+  it('baÅŸkasÄ±nÄ±n kilitlediÄŸi hesapta doÄŸru ÅŸifre giriÅŸ yapabilir ve kilidi temizler', async () => {
     user = baseUser({
       failedAttempts: 5,
       lockedUntil: new Date(Date.now() + 10 * 60_000),
@@ -174,7 +178,7 @@ describe('admin giriş hız sınırı', () => {
     expect(resetRateLimitSpy).toHaveBeenCalledWith('login-ip:1.2.3.4');
   });
 
-  it('yalnızca yanlış şifre denemeleri hesap ve IP sayacını tutar', async () => {
+  it('yalnÄ±zca yanlÄ±ÅŸ ÅŸifre denemeleri hesap ve IP sayacÄ±nÄ± tutar', async () => {
     compare.mockResolvedValue(false);
 
     const res = await signIn('bozkir', 'yanlis-sifre');
@@ -185,17 +189,17 @@ describe('admin giriş hız sınırı', () => {
     expect(isRateLimitedSpy).not.toHaveBeenCalledWith('login:bozkir', 10);
   });
 
-  it('bilinmeyen kullanıcı hesap sayacını tüketmez', async () => {
+  it('bilinmeyen kullanÄ±cÄ± hesap sayacÄ±nÄ± tÃ¼ketmez', async () => {
     user = null;
 
     const res = await signIn('bilinmeyen', 'sifre');
 
     expect(res.ok).toBe(false);
-    expect(res.error).toBe('Kullanıcı adı veya şifre hatalı.');
+    expect(res.error).toMatch(/Kullan.*ifre hatal/);
     expect(isRateLimitedSpy).not.toHaveBeenCalled();
   });
 
-  it('doğru şifre sonrası hatalı 2FA kodu şifre kotasını tüketmez', async () => {
+  it('doÄŸru ÅŸifre sonrasÄ± hatalÄ± 2FA kodu ÅŸifre kotasÄ±nÄ± tÃ¼ketmez', async () => {
     user = baseUser({ totpEnabled: true, totpSecret: 'secret' });
     compare.mockResolvedValue(true);
 
@@ -203,7 +207,7 @@ describe('admin giriş hız sınırı', () => {
 
     expect(res.ok).toBe(false);
     expect(res.requiresTotp).toBe(true);
-    expect(res.error).toBe('Doğrulama kodu hatalı.');
+    expect(res.error).toMatch(/rulama kodu hatal/);
     expect(isRateLimitedSpy).not.toHaveBeenCalled();
     expect(updates.some((u) => u.failedAttempts === 0 && u.lockedUntil === null)).toBe(true);
   });

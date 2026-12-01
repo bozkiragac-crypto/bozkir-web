@@ -50,6 +50,18 @@ const statements = [
   // giriş güvenliği: başarısız deneme + hesap kilitleme
   `ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS failed_attempts INT NOT NULL DEFAULT 0`,
   `ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ`,
+  `ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE`,
+  `ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS session_version INT NOT NULL DEFAULT 0`,
+
+  // self-service şifre sıfırlama için tek kullanımlık kurtarma kodları
+  `CREATE TABLE IF NOT EXISTS admin_recovery_codes (
+     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+     user_id UUID NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+     code_hash TEXT NOT NULL,
+     used_at TIMESTAMPTZ,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS admin_recovery_codes_user_idx ON admin_recovery_codes (user_id, used_at)`,
 
   // site ayarları
   `CREATE TABLE IF NOT EXISTS site_settings (

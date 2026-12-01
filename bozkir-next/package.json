@@ -2,7 +2,7 @@
   "name": "bozkir-next",
   "private": true,
   "version": "0.1.0",
-  "description": "Bozkır Ağaç — yeni nesil dijital malzeme showroom'u (Next.js App Router)",
+  "description": "BozkÄ±r AÄŸaÃ§ â€” yeni nesil dijital malzeme showroom'u (Next.js App Router)",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -23,6 +23,7 @@
     "db:seed-content": "node scripts/seed-content-i18n.mjs",
     "db:seed-meta": "node scripts/seed-catalog-meta.mjs",
     "admin:reset": "node scripts/reset-admin.mjs",
+    "admin:recover": "node scripts/admin-recover.mjs",
     "totp:encrypt": "node scripts/encrypt-totp-secrets.mjs",
     "storage:init": "node scripts/init-storage.mjs",
     "media:normalize": "node scripts/normalize-media-urls.mjs",

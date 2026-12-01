@@ -11,6 +11,7 @@ import { ToastProvider } from '@/components/ui/ToastProvider';
 import { themeScript } from '@/components/layout/DocumentAssets';
 import { DictionaryProvider } from '@/i18n/DictionaryProvider';
 import { getDictionary } from '@/i18n/dictionaries';
+import { ForcePasswordChange } from '@/components/admin/ForcePasswordChange';
 
 export const metadata: Metadata = {
   title: 'Yönetim Paneli | Bozkır Ağaç Ürünleri',
@@ -22,10 +23,10 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 /** Yönetim paneli kök layout'ı (site dili yalnızca Türkçedir). */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
-  // İmzalı token geçerli olsa bile kullanıcı pasifleştirilmiş/silinmiş olabilir;
-  // bu durumda erişimi kes (giriş sayfası hariç) — oturum iptali boşluğunu kapatır.
+  // İmzalı token geçerli olsa bile kullanıcı pasifleştirilmiş/silinmiş/sürümü eski olabilir.
   const pathname = (await headers()).get('x-pathname') ?? '';
-  if (session?.admin && pathname !== '/admin/login' && !(await getCurrentAdmin())) {
+  const admin = session?.admin && pathname !== '/admin/login' ? await getCurrentAdmin() : null;
+  if (session?.admin && pathname !== '/admin/login' && !admin) {
     redirect('/admin/login');
   }
 
@@ -39,13 +40,17 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <ToastProvider>
             {/* Giriş sayfası: kabuk olmadan gösterilir. */}
             {session?.admin ? (
-              <AdminShell
-                username={session.username || session.email || session.name}
-                role={session.role}
-              >
-                <AdminTabGuard />
-                {children}
-              </AdminShell>
+              admin?.mustChangePassword ? (
+                <ForcePasswordChange username={admin.username ?? admin.email ?? 'Yönetici'} />
+              ) : (
+                <AdminShell
+                  username={session.username || session.email || session.name}
+                  role={session.role}
+                >
+                  <AdminTabGuard />
+                  {children}
+                </AdminShell>
+              )
             ) : (
               <div className="min-h-svh bg-background">{children}</div>
             )}
