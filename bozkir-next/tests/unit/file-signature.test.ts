@@ -32,5 +32,9 @@ describe('file-signature', () => {
   it('izinli/izinli değil', () => {
     expect(isAllowedAttachment(bytes(0x25, 0x50, 0x44, 0x46))).toBe(true);
     expect(isAllowedAttachment(bytes(0x4d, 0x5a))).toBe(false); // exe
+    // WebP sniff edilebilir ama teklif eki olarak izinli değil (uzantı/mesaj ile hizalı).
+    const webp = bytes(0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50);
+    expect(sniffKind(webp)).toBe('webp');
+    expect(isAllowedAttachment(webp)).toBe(false);
   });
 });
