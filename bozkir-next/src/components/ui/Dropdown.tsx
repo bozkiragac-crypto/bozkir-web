@@ -220,7 +220,7 @@ export function Dropdown({
               transformOrigin: pos.openUp ? 'bottom center' : 'top center',
             }}
             className={cn(
-              'dropdown-panel z-[300] max-h-[min(20rem,60vh)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-1 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.03]',
+              'dropdown-panel z-[300] max-h-[min(20rem,60vh)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-1 text-foreground shadow-[0_24px_60px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.03]',
               panelClassName,
             )}
           >
@@ -235,9 +235,10 @@ export function Dropdown({
                     onMouseEnter={() => setActive(i)}
                     onClick={() => choose(i)}
                     className={cn(
-                      'flex w-full items-center justify-between gap-3 rounded-xl text-start transition-colors',
+                      'flex w-full items-center justify-between gap-3 rounded-xl text-start text-foreground transition-colors',
                       sm ? 'px-3 py-2 text-xs' : 'px-3.5 py-2.5 text-sm',
                       i === active ? 'bg-surface-2' : 'hover:bg-surface-2',
+                      isSelected && 'font-medium',
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2">

@@ -17,9 +17,24 @@ const ProductQuickView = dynamic(
 );
 
 let quickViewPreload: Promise<unknown> | null = null;
+const preloadedImages = new Set<string>();
+
 function preloadQuickView() {
   if (!quickViewPreload) quickViewPreload = import('@/components/products/ProductQuickView');
   return quickViewPreload;
+}
+
+function preloadQuickViewImage(src?: string) {
+  if (!src || preloadedImages.has(src)) return;
+  preloadedImages.add(src);
+  const img = new window.Image();
+  img.decoding = 'async';
+  img.src = src;
+}
+
+function preloadQuickViewAssets(image?: string) {
+  void preloadQuickView();
+  preloadQuickViewImage(image);
 }
 
 export function ProductCard({
@@ -84,12 +99,12 @@ export function ProductCard({
         className="block transition-transform [-webkit-tap-highlight-color:transparent] active:scale-[0.99]"
         onMouseEnter={() => {
           setHover(true);
-          void preloadQuickView();
+          preloadQuickViewAssets(product.thumbnail ?? product.images[0]);
         }}
         onMouseLeave={() => setHover(false)}
         onFocus={() => {
           setHover(true);
-          void preloadQuickView();
+          preloadQuickViewAssets(product.thumbnail ?? product.images[0]);
         }}
         onBlur={() => setHover(false)}
       >
@@ -190,18 +205,19 @@ export function ProductCard({
             type="button"
             aria-label={`${product.name} — ${t('catalog.quickView')}`}
             onMouseEnter={() => {
-              void preloadQuickView();
+              preloadQuickViewAssets(product.thumbnail ?? product.images[0]);
             }}
             onFocus={() => {
-              void preloadQuickView();
+              preloadQuickViewAssets(product.thumbnail ?? product.images[0]);
             }}
             onPointerDown={() => {
-              void preloadQuickView();
+              preloadQuickViewAssets(product.thumbnail ?? product.images[0]);
             }}
             onClick={async (e) => {
               e.preventDefault();
               e.stopPropagation();
               await preloadQuickView();
+              preloadQuickViewImage(product.thumbnail ?? product.images[0]);
               setQuickOpen(true);
             }}
             className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background/85 backdrop-blur transition active:scale-95 hover:border-foreground"
