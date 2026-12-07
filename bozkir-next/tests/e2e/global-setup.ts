@@ -2,6 +2,7 @@ import { chromium, type FullConfig, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { generate } from 'otplib';
+import { waitForHydration } from './helpers';
 
 /** Paylaşılan admin oturumunun yazıldığı dosya (worker'lar bunu okur). */
 export const ADMIN_STATE_PATH = resolve(__dirname, '../../.auth/admin.json');
@@ -55,7 +56,38 @@ export async function waitForLoginOutcome(
   while (Date.now() < deadline) {
     if (atAdmin(page)) return 'ok';
     if (await totpField.isVisible().catch(() => false)) return 'totp';
-    if (await alert.first().isVisible().catch(() => false)) return 'error';
+    if (
+      await alert
+        .first()
+        .isVisible()
+        .catch(() => false)
+    )
+      return 'error';
+    await page.waitForTimeout(250);
+  }
+  return 'timeout';
+}
+
+/**
+ * TOTP gönderildikten sonra beklenir. Kod alanı, istek tamamlanana kadar
+ * görünür kaldığı için `waitForLoginOutcome` bu adımda yeniden `totp`
+ * dönebilir; burada yalnızca panele geçiş veya hata aranır.
+ */
+export async function waitForAdminOutcome(
+  page: Page,
+  timeout = 25_000,
+): Promise<'ok' | 'error' | 'timeout'> {
+  const deadline = Date.now() + timeout;
+  const alert = page.locator('form [role="alert"]');
+  while (Date.now() < deadline) {
+    if (atAdmin(page)) return 'ok';
+    if (
+      await alert
+        .first()
+        .isVisible()
+        .catch(() => false)
+    )
+      return 'error';
     await page.waitForTimeout(250);
   }
   return 'timeout';
@@ -70,6 +102,7 @@ async function openAdminSession(base: string): Promise<void> {
       waitUntil: 'domcontentloaded',
       timeout: 30_000,
     });
+    await waitForHydration(page, 'input[autocomplete="username"]');
     await page.getByLabel('Kullanıcı adı').fill(ADMIN_USER);
     await page.getByLabel('Şifre').fill(ADMIN_PASS);
     await page.getByRole('button', { name: 'Giriş Yap' }).click();
@@ -84,7 +117,7 @@ async function openAdminSession(base: string): Promise<void> {
       const token = await generate({ secret: ADMIN_TOTP_SECRET });
       await page.locator('input[autocomplete="one-time-code"]').fill(token.trim());
       await page.getByRole('button', { name: 'Kodu Doğrula' }).click();
-      outcome = await waitForLoginOutcome(page);
+      outcome = await waitForAdminOutcome(page);
     }
 
     if (outcome === 'error') {

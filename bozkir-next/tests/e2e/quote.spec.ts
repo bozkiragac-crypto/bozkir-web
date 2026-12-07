@@ -2,6 +2,12 @@ import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Client } from 'pg';
+import { waitForHydration } from './helpers';
+
+// Lenis yumuşak kaydırma, Playwright'ın scrollIntoView + tıklama koordinatını
+// rAF döngüsüyle kaydırabiliyor; bu spec'te hareketi azaltarak deterministik
+// kaydırma/tıklama sağlanır. Görünürlük ve URL doğrulamaları aynen kalır.
+test.use({ reducedMotion: 'reduce' });
 
 /**
  * Gönderim testi gerçek bir teklif kaydı oluşturur. Test verisi DB'de
@@ -85,7 +91,9 @@ test.describe('Teklif formu', () => {
     await page.getByLabel(/^E-posta/).fill('e2e@example.com');
     await page.locator('form input[type="checkbox"]').first().check();
     await page.getByRole('button', { name: 'Teklif İste' }).click();
-    await expect(page.getByText(/Talebiniz alındı|tekrar deneyin/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Talebiniz alındı|tekrar deneyin/i)).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test('ürün bağlantılı teklif ürün rozetini gösterir', async ({ page }) => {
@@ -95,6 +103,9 @@ test.describe('Teklif formu', () => {
     const href = (await product.getAttribute('href')) ?? '';
     await page.goto(href, { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/tr\/urunler\/.+/);
+    // Yumuşak kaydırma/animasyon kapalıyken (config: reducedMotion) tıklama
+    // koordinatı kaymaz; yine de bağlantının hidrasyonunu bekleyip tıklıyoruz.
+    await waitForHydration(page, 'a[href*="teklif-al?urun="]');
     await page.locator('a[href*="teklif-al?urun="]').first().click();
     await expect(page).toHaveURL(/teklif-al\?urun=/, { timeout: 15_000 });
     await expect(page.getByText(/Teklif ürünü/)).toBeVisible();

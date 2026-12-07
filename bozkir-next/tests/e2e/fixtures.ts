@@ -7,7 +7,13 @@ import {
 } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { generate } from 'otplib';
-import { ADMIN_SKIP_PATH, ADMIN_STATE_PATH, waitForLoginOutcome } from './global-setup';
+import {
+  ADMIN_SKIP_PATH,
+  ADMIN_STATE_PATH,
+  waitForAdminOutcome,
+  waitForLoginOutcome,
+} from './global-setup';
+import { waitForHydration } from './helpers';
 
 /** Test için yönetici kimlik bilgileri (env; güvenlik için varsayılan yok). */
 export const ADMIN_USER = process.env.E2E_ADMIN_USER ?? '';
@@ -28,6 +34,7 @@ function adminSkipReason(): string | null {
 /** Admin oturumu açar ve panele girer (yalnızca gerektiğinde; normalde globalSetup kullanılır). */
 export async function loginAdmin(page: Page): Promise<void> {
   await page.goto('/admin/login', { waitUntil: 'domcontentloaded', timeout: 20_000 });
+  await waitForHydration(page, 'input[autocomplete="username"]');
   await page.getByLabel('Kullanıcı adı').fill(ADMIN_USER);
   await page.getByLabel('Şifre').fill(ADMIN_PASS);
   await page.getByRole('button', { name: 'Giriş Yap' }).click();
@@ -40,7 +47,7 @@ export async function loginAdmin(page: Page): Promise<void> {
     const token = await generate({ secret: ADMIN_TOTP_SECRET });
     await page.locator('input[autocomplete="one-time-code"]').fill(token.trim());
     await page.getByRole('button', { name: 'Kodu Doğrula' }).click();
-    outcome = await waitForLoginOutcome(page, 20_000);
+    outcome = await waitForAdminOutcome(page, 20_000);
   }
   if (outcome !== 'ok') {
     throw new Error(
@@ -79,6 +86,7 @@ export const test = base.extend<{ adminPage: Page }>({
 });
 
 export { expect };
+export { waitForHydration };
 
 /**
  * Cold-start (on-demand ISR) ve geçici bağlantı resetlerine dayanıklı gezinme.
