@@ -11,13 +11,13 @@ komutu ve ne beklenmesi gerektiği yazılıdır.
 
 ## 0. Ön koşullar (satın alınacaklar)
 
-| İhtiyaç | Öneri | Not |
-|---|---|---|
-| VPS | Ubuntu 24.04 LTS, 2 vCPU, 4 GB RAM, 80 GB SSD | Daha düşük (1 vCPU/2 GB) da çalışır ama build yavaşlar |
-| Domain | `bozkiragac.com` + `www` | Registrar'dan alınır, DNS yönetimi gerekir |
-| E-posta | Transactional SMTP sağlayıcı (Resend / Postmark / SMTP2GO / Amazon SES) | Teklif bildirimleri ve admin uyarıları için; SPF/DKIM kurulmalı |
-| Turnstile | Cloudflare Turnstile (ücretsiz) | Bot koruması; site anahtarı + gizli anahtar |
-| Off-site yedek | İkinci bir VPS veya S3 uyumlu depolama | Sunucu çökerse işe yaramayacak yedeğin önüne geçer |
+| İhtiyaç        | Öneri                                                                   | Not                                                             |
+| -------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------- |
+| VPS            | Ubuntu 24.04 LTS, 2 vCPU, 4 GB RAM, 80 GB SSD                           | Daha düşük (1 vCPU/2 GB) da çalışır ama build yavaşlar          |
+| Domain         | `bozkiragac.com` + `www`                                                | Registrar'dan alınır, DNS yönetimi gerekir                      |
+| E-posta        | Transactional SMTP sağlayıcı (Resend / Postmark / SMTP2GO / Amazon SES) | Teklif bildirimleri ve admin uyarıları için; SPF/DKIM kurulmalı |
+| Turnstile      | Cloudflare Turnstile (ücretsiz)                                         | Bot koruması; site anahtarı + gizli anahtar                     |
+| Off-site yedek | İkinci bir VPS veya S3 uyumlu depolama                                  | Sunucu çökerse işe yaramayacak yedeğin önüne geçer              |
 
 **Kapsam notu:** Uygulama içeriği (kategoriler, ürünler, kampanyalar, teklifler)
 admin panelinden yönetilir; bu rehber sunucu tarafını kapsar.
@@ -29,11 +29,11 @@ admin panelinden yönetilir; bu rehber sunucu tarafını kapsar.
 1. Registrar panelinden domaini alın.
 2. DNS kayıtları:
 
-   | Tip | Ad | Değer |
-   |---|---|---|
-   | A | `@` | VPS IP adresi |
-   | A | `www` | VPS IP adresi (ya da CNAME → `@`) |
-   | MX / TXT | `@` | SMTP sağlayıcınızın verdiği kayıtlar (SPF, DKIM, DMARC) |
+   | Tip      | Ad    | Değer                                                   |
+   | -------- | ----- | ------------------------------------------------------- |
+   | A        | `@`   | VPS IP adresi                                           |
+   | A        | `www` | VPS IP adresi (ya da CNAME → `@`)                       |
+   | MX / TXT | `@`   | SMTP sağlayıcınızın verdiği kayıtlar (SPF, DKIM, DMARC) |
 
 3. DNS'in yayılmasını bekleyin ve doğrulayın:
 
@@ -153,8 +153,9 @@ git log --oneline -1     # yayınlanan commiti not edin
 ## 4. Ortam değişkenleri ve sırlar
 
 İki dosya vardır:
+
 - **`.env`** → Compose değişkenleri (DB parolası, site URL'si, build argümanları)
-- **`.env.local`** → Uygulama değişkenleri (`AUTH_SECRET`, S3 anahtarları, Turnstile)
+- **`.env.local`** → Uygulama değişkenleri (`AUTH_SECRET`, `TOTP_ENCRYPTION_KEY`, `HEALTHCHECK_TOKEN`, S3 anahtarları, Turnstile)
 
 `git` ikisini de görmemelidir; doğrulayın:
 
@@ -165,9 +166,22 @@ git check-ignore -v .env .env.local
 ### 4.1 Rastgele sırlar üretin
 
 ```bash
-echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"   # 48 karakter, URL/özel karakter sorunu yok
-echo "AUTH_SECRET=$(openssl rand -hex 32)"         # 64 karakter
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"    # 48 karakter, URL/özel karakter sorunu yok
+echo "AUTH_SECRET=$(openssl rand -hex 32)"          # 64 karakter
+echo "TOTP_ENCRYPTION_KEY=$(openssl rand -hex 32)"  # 64 hex = 32 byte (2FA şifreleme)
+echo "HEALTHCHECK_TOKEN=$(openssl rand -hex 24)"    # deep health header token'ı
 ```
+
+> Üretilen değerleri yalnızca ilgili env dosyasına yazın; loglara, ekran
+> görüntüsüne veya sohbete kopyalamayın.
+
+> **Sırlar ve anahtar hijyeni:**
+>
+> - `TOTP_ENCRYPTION_KEY` üretimde ayrı tutulmalı ve güvenli kasada yedeklenmelidir. Anahtar kaybolursa/değişirse mevcut `v1:` TOTP sırları çözülemez; etkilenen admin hesaplarında 2FA sıfırlama gerekir.
+> - `HEALTHCHECK_TOKEN` tanımlıysa `/api/health?deep=1` ayrıntıları yalnızca `x-healthcheck-token` veya `Authorization: Bearer` ile döner; token'ı URL'ye koymayın. Docker compose healthcheck header gönderir.
+> - S3/SeaweedFS anahtarları rastgele ve güçlü olmalıdır; varsayılan `any`/`admin` kabul edilmez.
+> - `TRUSTED_PROXY` varsayılan olarak **kapalıdır** (proxy başlıklarına güvenilmez). Yalnızca güvenilir nginx/Cloudflare arkasında `TRUSTED_PROXY=1` kullanılmalıdır. Cloudflare proxy kullanılıyorsa gerçek istemci IP'si `CF-Connecting-IP` / `X-Real-IP` ile doğru iletilmeli ve nginx `set_real_ip_from` yapılandırılmalıdır; aksi halde rate limitler etkisizleşebilir veya tüm istemciler aynı `unknown` anahtarını paylaşabilir.
+> - Üretimde `TURNSTILE_FAIL_CLOSED=1` önerilir: Cloudflare erişilemezse form fail-closed davranır.
 
 ### 4.2 `.env` (Compose)
 
@@ -200,9 +214,15 @@ cat > .env.local <<EOF
 # Oturum çerez imzası — sızdırılırsa tüm oturumlar ele geçirilebilir
 AUTH_SECRET=<4.1'de ürettiğiniz AUTH_SECRET>
 
+# 2FA TOTP secret şifreleme anahtarı (AUTH_SECRET'tan farklı; yedekleyin)
+TOTP_ENCRYPTION_KEY=<4.1'de ürettiğiniz TOTP_ENCRYPTION_KEY>
+
+# Deep health ayrıntısı için token (Docker healthcheck header gönderir)
+HEALTHCHECK_TOKEN=<4.1'de ürettiğiniz HEALTHCHECK_TOKEN>
+
 # SeaweedFS S3 erişimi (ağ yalnızca localhost; anahtarlar yine de gizli tutulur)
-S3_ACCESS_KEY=<S3 anahtarı>
-S3_SECRET_KEY=<S3 gizli anahtarı>
+S3_ACCESS_KEY=<S3 anahtar - rastgele/güçlü; varsayılan "any"/"admin" kullanmayın>
+S3_SECRET_KEY=<S3 gizli anahtar - rastgele/güçlü; varsayılan "any" kullanmayın>
 S3_PUBLIC_BASE_URL=/media
 
 # İlk admin hesabı — taze DB'de admin YOKTUR. Doldurunca entrypoint otomatik oluşturur.
@@ -212,7 +232,12 @@ ADMIN_SEED_PASSWORD=<güçlü bir parola; sonra panelden değiştirin + 2FA>
 # Bot koruması (Cloudflare Turnstile) — §6'da alacaksınız, sonra ekleyin:
 # TURNSTILE_SITE_KEY=
 # TURNSTILE_SECRET_KEY=
-# TURNSTILE_FAIL_CLOSED=0
+# TURNSTILE_FAIL_CLOSED=1   # üretimde önerilir: Cloudflare erişilemezse formu reddet
+
+# Deep health ayrıntısı için token (Docker healthcheck header gönderir):
+# HEALTHCHECK_TOKEN=<4.1'de ürettiğiniz HEALTHCHECK_TOKEN>
+# 2FA TOTP şifreleme anahtarı (AUTH_SECRET'tan farklı, yedeklenmeli):
+# TOTP_ENCRYPTION_KEY=<4.1'de ürettiğiniz TOTP_ENCRYPTION_KEY>
 
 # (Opsiyonel) webhook imzası + zaman aşımları
 # WEBHOOK_SECRET=
@@ -247,6 +272,7 @@ grep -n "server_name\|ssl_certificate" deploy/nginx.docker.tls.conf
 ```
 
 Beklenen:
+
 ```
 server_name bozkiragac.com www.bozkiragac.com;
 ssl_certificate     /etc/letsencrypt/live/bozkiragac.com/fullchain.pem;
@@ -288,6 +314,7 @@ curl -fsS http://localhost/api/health?deep=1
 ```
 
 Beklenen:
+
 ```json
 {"ok":true,...,"db":"ok","storage":"ok","image":"ok"}
 ```
@@ -339,6 +366,7 @@ curl -fsS https://bozkiragac.com/api/health?deep=1  # db/storage/image ok
 ```
 
 Tarayıcıda kontrol edin:
+
 - `https://bozkiragac.com` — kilit simgesi, HSTS
 - `/urunler`, `/teklif-al`, `/admin/login` — 200
 - Ürün görselleri (`/media/...`) — 200
@@ -565,14 +593,14 @@ kontrol edin, admin parolasını rotasyona alın.
 
 ## Hızlı referans
 
-| İşlem | Komut |
-|---|---|
-| Başlat (TLS) | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d` |
-| Yeniden derle | `... up -d --build app` |
-| Loglar | `docker compose logs -f --tail=200 app` |
-| Health | `curl -fsS https://bozkiragac.com/api/health?deep=1` |
-| DB yedeği | `./scripts/backup.sh` |
-| Yedek testi | `./scripts/verify-backup.sh` |
-| Certbot test | `sudo certbot renew --dry-run` |
+| İşlem             | Komut                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------- |
+| Başlat (TLS)      | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`               |
+| Yeniden derle     | `... up -d --build app`                                                               |
+| Loglar            | `docker compose logs -f --tail=200 app`                                               |
+| Health            | `curl -fsS https://bozkiragac.com/api/health?deep=1`                                  |
+| DB yedeği         | `./scripts/backup.sh`                                                                 |
+| Yedek testi       | `./scripts/verify-backup.sh`                                                          |
+| Certbot test      | `sudo certbot renew --dry-run`                                                        |
 | nginx config test | `docker compose -f docker-compose.yml -f docker-compose.prod.yml exec nginx nginx -t` |
-| Bakım modu | `.env`'de `MAINTENANCE_MODE=1` → `up -d app` (geri almak için `0`) |
+| Bakım modu        | `.env`'de `MAINTENANCE_MODE=1` → `up -d app` (geri almak için `0`)                    |

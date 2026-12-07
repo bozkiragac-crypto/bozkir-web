@@ -32,6 +32,8 @@ bozkir-next/.auth/
 .vscode/*
 !.vscode/extensions.json
 .idea
+# Workspace-local ajan/session dosyaları (asla commit edilmez)
+/.opencode/
 
 # ---- Yedekler ----
 /backups/

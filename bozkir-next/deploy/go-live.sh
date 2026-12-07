@@ -10,7 +10,7 @@
 #   bash deploy/go-live.sh bozkiragac.com admin@bozkiragac.com
 #
 # Ne yapar:
-#   1) .env / .env.local yoksa güvenli rastgele değerlerle oluşturur (chmod 600)
+#   1) .env / .env.local yoksa güvenli rastgele sırlarla oluşturur (chmod 600; değerler yazdırılmaz)
 #   2) nginx TLS conf domainini ayarlar
 #   3) HTTP yığını başlatır + health doğrular
 #   4) Let's Encrypt sertifikası alır + otomatik yenileme kancası
@@ -35,6 +35,7 @@ COMPOSE_PROD=(docker compose -f docker-compose.yml -f docker-compose.prod.yml)
 
 # ---------------------------------------------------------------- 1) .env / .env.local
 rand_hex() { openssl rand -hex "$1"; }
+env_value() { sed -n "s/^$2=//p" "$1" | tail -n 1 | tr -d '\r'; }
 
 if [ ! -f .env ]; then
   log "1/5 .env oluşturuluyor (compose değişkenleri)..."
@@ -74,11 +75,15 @@ if [ ! -f .env.local ]; then
   fi
   if [ -z "$SEED_PASS" ]; then
     SEED_PASS=$(rand_hex 12)
-    warn "ADMIN_SEED_PASSWORD verilmedi; rastgele parola üretildi: $SEED_PASS"
+    warn "ADMIN_SEED_PASSWORD verilmedi; rastgele parola üretildi (.env.local; ekrana yazılmıyor)."
     warn "İlk girişten sonra panelden değiştirin."
   fi
   cat > .env.local <<EOF
 AUTH_SECRET=$(rand_hex 32)
+# 2FA TOTP sırlarını şifreler — yedekleyin; değişirse mevcut 2FA sırları okunamaz.
+TOTP_ENCRYPTION_KEY=$(rand_hex 32)
+# /api/health?deep=1 için header token'ı (compose healthcheck .env.local'dan okur).
+HEALTHCHECK_TOKEN=$(rand_hex 24)
 S3_ACCESS_KEY=any
 S3_SECRET_KEY=any
 S3_BUCKET=bozkir-media
@@ -88,7 +93,7 @@ ADMIN_SEED_PASSWORD=${SEED_PASS}
 # Turnstile/SMTP sonradan eklenebilir (bkz. .env.production.example)
 EOF
   chmod 600 .env.local
-  echo "  .env.local yazıldı (AUTH_SECRET rastgele üretildi)."
+  echo "  .env.local yazıldı (AUTH_SECRET, TOTP_ENCRYPTION_KEY ve HEALTHCHECK_TOKEN rastgele üretildi; değerler yazılmadı)."
 else
   log "1/5 .env.local zaten var; dokunulmadı."
 fi
@@ -96,6 +101,15 @@ fi
 git check-ignore -q .env .env.local 2>/dev/null \
   && echo "  ✓ .env ve .env.local git tarafından yok sayılıyor." \
   || warn ".gitignore .env/.env.local'ı yok saymıyor olabilir; kontrol edin."
+
+# Deep healthcheck istekleri token varsa header gönderir (token asla yazdırılmaz).
+DEEP_HEALTH_HEADER=()
+if [ -f .env.local ]; then
+  HEALTHCHECK_TOKEN="$(env_value .env.local HEALTHCHECK_TOKEN)"
+  if [ -n "$HEALTHCHECK_TOKEN" ]; then
+    DEEP_HEALTH_HEADER=(-H "x-healthcheck-token: ${HEALTHCHECK_TOKEN}")
+  fi
+fi
 
 # ---------------------------------------------------------------- 2) nginx domain
 log "2/5 nginx TLS domaini ayarlanıyor (${DOMAIN})..."
@@ -115,7 +129,7 @@ docker compose up -d --build
 echo "  health bekleniyor (en fazla ~120 sn)..."
 ok=""
 for _ in $(seq 1 40); do
-  if curl -fsS "http://localhost/api/health?deep=1" >/tmp/bozkir-health.json 2>/dev/null; then
+  if curl -fsS "${DEEP_HEALTH_HEADER[@]}" "http://localhost/api/health?deep=1" >/tmp/bozkir-health.json 2>/dev/null; then
     ok="1"; break
   fi
   sleep 3
@@ -156,7 +170,7 @@ curl -sI "http://${DOMAIN}/" | head -n 1 || warn "http yönlendirmesi doğrulana
 echo "-- https (200 + HSTS bekleniyor)"
 curl -sI "https://${DOMAIN}/" | grep -iE '^(HTTP/|strict-transport-security)' || warn "https başlıkları alınamadı."
 echo "-- health?"
-curl -fsS "https://${DOMAIN}/api/health?deep=1" || warn "https health alınamadı."
+curl -fsS "${DEEP_HEALTH_HEADER[@]}" "https://${DOMAIN}/api/health?deep=1" || warn "https health alınamadı."
 
 log "Tamamlandı."
 cat <<EOF
@@ -164,6 +178,9 @@ cat <<EOF
   Admin:  https://${DOMAIN}/admin/login
           (kullanıcı: bozkir — parola .env.local içindeki ADMIN_SEED_PASSWORD)
   Sonraki: panelden parolayı değiştirin + 2FA; /admin/ayarlar'dan SEO/sosyal/SMTP.
+  Sırlar : AUTH_SECRET ve TOTP_ENCRYPTION_KEY'i güvenli yerde yedekleyin.
+           TOTP anahtarı değişirse mevcut 2FA sırları okunamaz; reset gerekir.
+  Health : HEALTHCHECK_TOKEN döndürülürse dış izleme header'ını güncelleyin.
   Yedek  : crontab -l 2>/dev/null | cat - deploy/crontab.example | crontab -
            ./scripts/backup.sh && ./scripts/verify-backup.sh
 EOF
