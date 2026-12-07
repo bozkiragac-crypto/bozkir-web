@@ -195,16 +195,47 @@ export async function listObjects(prefix: string, limit = 500): Promise<MediaObj
   return out;
 }
 
+/**
+ * Kök-göreli bir yolun güvenli olup olmadığını denetler.
+ *
+ * `//evil.com` (protokol-göreli) ve `/\evil.com` / `/%5cevil.com` gibi
+ * ters-eğik-çizgi varyantları tarayıcıda harici adrese yönlenir; reddedilir.
+ */
+export function isSafeRelativeUrl(value: string): boolean {
+  if (!value.startsWith('/') || value.startsWith('//')) return false;
+  if (/[\x00-\x1f\x7f]/.test(value)) return false;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    return false;
+  }
+  if (decoded.startsWith('//') || decoded.includes('\\')) return false;
+  return true;
+}
+
 /** Nesne anahtarını tarayıcıda kullanılacak public URL'e çevirir. */
 export function publicUrl(key: string): string {
   const value = (key ?? '').trim();
   if (!value) return '';
-  // Zaten tam URL, protokol-relative, kök-göreli ya da veri URI ise dokunma.
-  if (/^(https?:|data:|\/)/i.test(value)) return value;
+  // Tam URL ve data URI'ler olduğu gibi korunur.
+  if (/^https?:\/\//i.test(value) || value.startsWith('data:')) return value;
+  // Protokol-göreli ve ters-eğik-çizgi içeren göreli yollar açık yönlendirme
+  // üretebildiği için boş döner.
+  if (value.includes('\\') || value.startsWith('//')) return '';
+  if (value.startsWith('/')) return isSafeRelativeUrl(value) ? value : '';
   return `${PUBLIC_BASE}/${value}`;
 }
 
-/** Verilen mutlak URL kendi depolama alan adımıza mı ait? (open-redirect/SSRF guard) */
+/** Kök-göreli yol kendi medya tabanımızın altında mı? */
+export function isOwnMediaPath(value: string): boolean {
+  if (!isSafeRelativeUrl(value)) return false;
+  const base = PUBLIC_BASE.startsWith('/') ? PUBLIC_BASE : '/media';
+  const prefix = base.replace(/\/$/, '');
+  return value === prefix || value.startsWith(`${prefix}/`);
+}
+
+/** Verilen mutlak URL kendi depolama alanımıza mı ait? (open-redirect/SSRF guard) */
 export function isOwnStorageUrl(url: string): boolean {
   let u: URL;
   try {
@@ -213,20 +244,38 @@ export function isOwnStorageUrl(url: string): boolean {
     return false;
   }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
-  const hosts = new Set<string>();
+  if (u.username || u.password) return false;
+
+  const candidates: Array<{ origin: string; pathPrefix: string }> = [];
   try {
-    if (PUBLIC_BASE.startsWith('http')) hosts.add(new URL(PUBLIC_BASE).host);
+    if (PUBLIC_BASE.startsWith('http')) {
+      const base = new URL(PUBLIC_BASE);
+      candidates.push({
+        origin: base.origin,
+        pathPrefix: base.pathname.replace(/\/$/, '') || '/',
+      });
+    }
   } catch {
     // göreli PUBLIC_BASE — atla
   }
   if (ENDPOINT) {
     try {
-      hosts.add(new URL(ENDPOINT).host);
+      const base = new URL(ENDPOINT);
+      const endpointPath = base.pathname.replace(/\/$/, '');
+      candidates.push({
+        origin: base.origin,
+        pathPrefix: `${endpointPath}/${MEDIA_BUCKET}`,
+      });
     } catch {
       // geçersiz endpoint — atla
     }
   }
-  return hosts.has(u.host);
+
+  return candidates.some(({ origin, pathPrefix }) => {
+    if (u.origin !== origin) return false;
+    if (pathPrefix === '/') return true;
+    return u.pathname === pathPrefix || u.pathname.startsWith(`${pathPrefix}/`);
+  });
 }
 
 /**

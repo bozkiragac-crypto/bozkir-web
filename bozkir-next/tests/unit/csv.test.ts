@@ -11,13 +11,21 @@ describe('csvCell', () => {
 
   it('tab/CR ile başlayan değerler sabitlenir', () => {
     expect(csvCell('\tx')).toBe("'\tx");
-    expect(csvCell('\rx')).toBe("'\rx");
+    expect(csvCell('\rx')).toBe(`"'\rx"`);
+  });
+
+  it('baştaki boşluktan sonra gelen formüller de sabitlenir', () => {
+    expect(csvCell(' =1+2')).toBe("' =1+2");
+    expect(csvCell('  @cmd')).toBe("'  @cmd");
+    expect(csvCell('\t=cmd')).toBe("'\t=cmd");
+    expect(csvCell('\r=cmd')).toBe(`"'\r=cmd"`);
   });
 
   it('tırnak/virgül/yeni satır kaçışı çalışır', () => {
     expect(csvCell('a,b')).toBe('"a,b"');
     expect(csvCell('a"b')).toBe('"a""b"');
     expect(csvCell('a\nb')).toBe('"a\nb"');
+    expect(csvCell('a\rb')).toBe('"a\rb"');
   });
 
   it('normal değerler dokunulmadan kalır', () => {

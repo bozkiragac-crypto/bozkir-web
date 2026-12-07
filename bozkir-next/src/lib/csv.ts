@@ -37,7 +37,8 @@ export function parseCsv(text: string): string[][] {
 /** Tek bir CSV hücresini güvenli biçimde kaçırır. */
 export function csvCell(value: unknown): string {
   let s = String(value ?? '');
-  // CSV formula injection: başta = + - @ ya da tab/CR varsa metne sabitle.
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  // CSV formula injection: baştaki boşlukları atlayıp = + - @ ya da tab/CR
+  // ile başlayan değerleri metne sabitle (Excel/Sheets yine formül sanmasın).
+  if (/^\s*[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }

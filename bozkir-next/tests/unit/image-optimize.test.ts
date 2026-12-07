@@ -38,10 +38,36 @@ describe('image-optimize', () => {
     expect(result.converted).toBe(false);
   });
 
+  it('fallback MIME bilgisini içerik imzasına göre düzeltir', async () => {
+    const fakePng = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from('bozuk-veri'),
+    ]);
+
+    const result = await optimizeImage(fakePng, 'image/jpeg', 2000);
+
+    expect(result.buffer.equals(fakePng)).toBe(true);
+    expect(result.contentType).toBe('image/png');
+    expect(result.ext).toBe('png');
+    expect(result.converted).toBe(false);
+  });
+
+  it('bilinmeyen içerik/desteklenmeyen türde güvenli JPEG varsayılanı kullanır', async () => {
+    const result = await optimizeImage(Buffer.from('not-an-image'), 'application/octet-stream');
+
+    expect(result.contentType).toBe('image/jpeg');
+    expect(result.ext).toBe('jpg');
+  });
+
   it('WebP boyutu büyükse bile JPEG olarak kalmaz (koşulsuz dönüşüm)', async () => {
     // Düz renkli PNG: WebP çıktısı orijinalden büyük olabilir. Yine de dönüşür.
     const input = await sharp({
-      create: { width: 300, height: 300, channels: 4, background: { r: 10, g: 120, b: 200, alpha: 0.5 } },
+      create: {
+        width: 300,
+        height: 300,
+        channels: 4,
+        background: { r: 10, g: 120, b: 200, alpha: 0.5 },
+      },
     })
       .png()
       .toBuffer();

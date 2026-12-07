@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { AUTH_COOKIE, verifySessionToken } from '@/lib/auth/token';
+import { decideAdminGate } from '@/lib/auth/admin-gate';
 import { defaultLocale, isLocale, type Locale } from '@/i18n/config';
 
 const LOCALE_COOKIE = 'bozkir_locale';
@@ -73,15 +74,13 @@ export async function middleware(request: NextRequest) {
 
   // 1) /admin/* koruması: imzalı oturum çerezi doğrulanır (edge'de DB sorgusu yok).
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
-    const isLogin = pathname === '/admin/login';
     const session = await verifySessionToken(request.cookies.get(AUTH_COOKIE)?.value);
     const authorized = !!session?.admin;
 
-    if (!isLogin && !authorized) {
+    // İmzalı çerez DB'de geçersiz olabilir; login → admin otomatik yönlendirmesi
+    // yapılmaz, aksi halde layout ile birlikte sonsuz döngü oluşur.
+    if (decideAdminGate(pathname, authorized) === 'redirect-login') {
       return NextResponse.redirect(new URL('/admin/login', request.url));
-    }
-    if (isLogin && authorized) {
-      return NextResponse.redirect(new URL('/admin', request.url));
     }
     // admin layout'ın oturum iptalini (DB: pasif/silinmiş kullanıcı) doğrulaması
     // ve giriş sayfasını ayırt etmesi için yolu başlığa yaz.
@@ -103,7 +102,11 @@ export async function middleware(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = pathname === '/' ? `/${locale}` : `/${locale}${pathname}`;
   const res = NextResponse.redirect(url);
-  res.cookies.set(LOCALE_COOKIE, locale, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
+  res.cookies.set(LOCALE_COOKIE, locale, {
+    path: '/',
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: 'lax',
+  });
   return res;
 }
 

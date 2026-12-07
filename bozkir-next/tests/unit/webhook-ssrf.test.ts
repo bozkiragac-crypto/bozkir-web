@@ -1,10 +1,23 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
 
+const { lookup } = vi.hoisted(() => ({ lookup: vi.fn() }));
+
+vi.mock('node:dns/promises', () => ({ lookup }));
 vi.mock('@/lib/data/settings', () => ({
   getSiteSettings: vi.fn(async () => ({ webhookUrl: '' })),
 }));
 
-import { isDisallowedHost, isDisallowedIp, validateWebhookUrl } from '@/lib/webhooks';
+import {
+  createPinnedLookup,
+  isDisallowedHost,
+  isDisallowedIp,
+  resolveWebhookTarget,
+  validateWebhookUrl,
+} from '@/lib/webhooks';
+
+beforeEach(() => {
+  lookup.mockReset();
+});
 
 describe('webhook SSRF guard', () => {
   it('özel/ayrılmış ana bilgisayarları reddeder', () => {
@@ -21,6 +34,7 @@ describe('webhook SSRF guard', () => {
       '169.254.169.254',
       'metadata.google.internal',
       '2130706433', // ondalık 127.0.0.1
+      '0x7f000001', // onaltılık 127.0.0.1
       '::1',
       'fd00::1',
       'fe80::1',
@@ -43,11 +57,46 @@ describe('webhook SSRF guard', () => {
     await expect(validateWebhookUrl('https://user:pass@example.com/hook')).resolves.toBeTruthy();
   });
 
-  it('IPv4/IPv6 ayrımını doğru yapar', () => {
+  it('IPv4/IPv6 ayrımını ve ayrılmış aralıkları doğru yapar', () => {
     expect(isDisallowedIp('192.168.0.10')).toBe(true);
+    expect(isDisallowedIp('100.64.0.1')).toBe(true);
+    expect(isDisallowedIp('198.18.0.1')).toBe(true);
+    expect(isDisallowedIp('192.0.0.5')).toBe(true);
+    expect(isDisallowedIp('240.0.0.1')).toBe(true);
     expect(isDisallowedIp('8.8.4.4')).toBe(false);
     expect(isDisallowedIp('::ffff:10.0.0.1')).toBe(true);
+    expect(isDisallowedIp('::ffff:7f00:1')).toBe(true);
+    expect(isDisallowedIp('::ffff:a9fe:a9fe')).toBe(true);
     expect(isDisallowedIp('2606:4700::1111')).toBe(false);
     expect(isDisallowedIp('not-an-ip')).toBe(false);
+  });
+});
+
+describe('webhook DNS sabitleme', () => {
+  it('genel adresi çözümleyip sabitler', async () => {
+    lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+
+    await expect(resolveWebhookTarget('example.com')).resolves.toEqual({
+      address: '93.184.216.34',
+      family: 4,
+    });
+  });
+
+  it('çözümlemede özel adres varsa tamamen reddeder (DNS rebinding)', async () => {
+    lookup.mockResolvedValue([
+      { address: '93.184.216.34', family: 4 },
+      { address: '127.0.0.1', family: 4 },
+    ]);
+
+    await expect(resolveWebhookTarget('evil.example')).resolves.toBeNull();
+  });
+
+  it('sabitlenen adres istenen ana bilgisayardan bağımsız döner', () => {
+    const cb = vi.fn();
+    const pinned = createPinnedLookup('93.184.216.34', 4);
+
+    pinned('evil.example', { all: true }, cb);
+
+    expect(cb).toHaveBeenCalledWith(null, '93.184.216.34', 4);
   });
 });

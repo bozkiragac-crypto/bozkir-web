@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getDb } from '@/lib/db/client';
 import { quoteRequests } from '@/lib/db/schema';
 import { putObject, storageConfigured } from '@/lib/storage/s3';
-import { clientIp, isRateLimited, RATE_WINDOW_SECONDS } from '@/lib/ratelimit';
+import { clientIp, envPositiveInt, isRateLimited, RATE_WINDOW_SECONDS } from '@/lib/ratelimit';
 import { isAllowedAttachment } from '@/lib/file-signature';
 import { sendWebhook } from '@/lib/webhooks';
 import { sendQuoteNotification, sendAdminAlert } from '@/lib/mailer';
@@ -38,8 +38,7 @@ const schema = z.object({
     .optional()
     .default('')
     .refine(
-      (value) =>
-        value === '' || value.split(',').every((slug) => isValidProductSlug(slug.trim())),
+      (value) => value === '' || value.split(',').every((slug) => isValidProductSlug(slug.trim())),
       { message: 'Geçersiz ürün bağlantısı.' },
     ),
   quantity: singleLine(60).optional().default(''),
@@ -56,7 +55,7 @@ const schema = z.object({
   website: z.string().max(0).optional().default(''), // honeypot
 });
 
-const RATE_MAX = Number(process.env.QUOTE_RATE_LIMIT_MAX ?? 5);
+const RATE_MAX = envPositiveInt('QUOTE_RATE_LIMIT_MAX', 5);
 
 export async function POST(request: Request) {
   const ip = clientIp(request);
@@ -134,8 +133,8 @@ export async function POST(request: Request) {
 
   const d = parsed.data;
 
-  // Kişi/global limitler ve tekrar gönderim kontrolü (DB destekli, XFF'ten bağımsız).
-  const guard = await checkQuoteGuard({ email: d.email, phone: d.phone, note: d.note });
+  // Kişi/IP/global limitler ve tekrar gönderim kontrolü (DB destekli, XFF'ten bağımsız).
+  const guard = await checkQuoteGuard({ email: d.email, phone: d.phone, note: d.note, ip });
   if (guard.action === 'duplicate') {
     // Aynı talep kısa süre içinde tekrar geldi: insert yok, sessiz başarı.
     return NextResponse.json({
@@ -146,23 +145,23 @@ export async function POST(request: Request) {
   }
   if (guard.action === 'limit') {
     if (guard.reason !== 'contact') {
-      // Global devre kesici: yöneticiye uyarı gönder (fire-and-forget).
+      // Global/IP devre kesici: yöneticiye uyarı gönder (fire-and-forget).
       void sendWebhook('quote.limit_exceeded', { reason: guard.reason, count: guard.count, ip });
       void sendAdminAlert(
         'Teklif limiti aşıldı',
-        `Teklif formu global limiti aşıldı.\n\nSebep: ${guard.reason}\nSayaç: ${guard.count}\nIP: ${ip}\nZaman: ${new Date().toISOString()}`,
+        `Teklif formu limiti aşıldı.\n\nSebep: ${guard.reason}\nSayaç: ${guard.count}\nIP: ${ip}\nZaman: ${new Date().toISOString()}`,
       );
     }
+    // Yanıt tüm limit nedenlerinde aynıdır; kişi/iletişim bilgisi varlığını
+    // (enumerasyon) sızdırmamak için neden istemciye açıklanmaz.
     return NextResponse.json(
       {
         ok: false,
-        code: guard.reason === 'contact' ? 'limit_contact' : 'limit_global',
+        code: 'limit_global',
         message:
-          guard.reason === 'contact'
-            ? 'Bu bilgilerle kısa süre içinde çok fazla talep gönderildi. Lütfen biraz sonra tekrar deneyin veya bizi arayın.'
-            : 'Teklif sistemi şu anda yoğun. Lütfen birkaç dakika sonra tekrar deneyin veya telefon/WhatsApp ile ulaşın.',
+          'Çok fazla talep gönderildi. Lütfen birkaç dakika sonra tekrar deneyin veya telefon/WhatsApp ile ulaşın.',
       },
-      { status: 429 },
+      { status: 429, headers: { 'Retry-After': String(RATE_WINDOW_SECONDS) } },
     );
   }
 

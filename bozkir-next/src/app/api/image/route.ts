@@ -24,12 +24,19 @@ export async function GET(request: Request) {
   if (!value) return new Response('görsel yok', { status: 404 });
 
   const resolved = publicUrl(value);
+  if (!resolved) return new Response('görsel yok', { status: 404 });
+
   if (resolved.startsWith('http')) {
     // Açık yönlendirmeyi önle: yalnızca kendi depolama alan adımıza izin ver.
     if (!isOwnStorageUrl(resolved)) return new Response('görsel yok', { status: 404 });
     return NextResponse.redirect(resolved, 302);
   }
   if (resolved.startsWith('/')) {
+    // Protokol-göreli/ters-eğik-çizgi varyantları publicUrl'de elenir; yine de
+    // yönlendirme hedefini aynı kaynakla sınırla.
+    if (resolved.startsWith('//') || resolved.includes('\\')) {
+      return new Response('görsel yok', { status: 404 });
+    }
     return NextResponse.redirect(new URL(resolved, request.url), 302);
   }
 
@@ -50,6 +57,7 @@ export async function GET(request: Request) {
     return new Response(new Uint8Array(buffer), {
       headers: {
         'Content-Type': mime,
+        'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'public, max-age=31536000, immutable',
       },
     });

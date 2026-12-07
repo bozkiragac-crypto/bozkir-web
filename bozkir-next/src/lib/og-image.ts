@@ -1,4 +1,28 @@
 import sharp from 'sharp';
+import { isOwnMediaPath, isOwnStorageUrl } from '@/lib/storage/s3';
+import { siteConfig } from '@/config/site';
+
+const MAX_BYTES = Number(process.env.OG_IMAGE_MAX_BYTES ?? 8 * 1024 * 1024);
+const TIMEOUT_MS = Number(process.env.OG_IMAGE_TIMEOUT_MS ?? 6000);
+
+/**
+ * OG görseli için yalnızca kendi medya alanımızdaki hedefleri çözer.
+ * Harici adresler, protokol-göreli yollar ve ters-eğik-çizgi varyantları
+ * SSRF/açık yönlendirme riski nedeniyle reddedilir.
+ */
+function resolveSafeImageUrl(raw: string): URL | null {
+  const value = raw.trim();
+  if (!value || value.startsWith('//') || value.includes('\\')) return null;
+  if (/^https?:\/\//i.test(value)) {
+    if (!isOwnStorageUrl(value)) return null;
+    return new URL(value);
+  }
+  if (value.startsWith('/')) {
+    if (!isOwnMediaPath(value)) return null;
+    return new URL(value, siteConfig.url);
+  }
+  return null;
+}
 
 /**
  * Uzak görseli `ImageResponse` için JPEG data URL'e çevirir.
@@ -13,10 +37,26 @@ export async function remoteImageToJpegDataUrl(
   height: number,
 ): Promise<string | null> {
   if (!url || url.startsWith('data:')) return url || null;
+
+  const target = resolveSafeImageUrl(url);
+  if (!target) return null;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(url, { cache: 'no-store' });
+    const res = await fetch(target.href, {
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: controller.signal,
+    });
     if (!res.ok) return null;
+
+    const declared = Number(res.headers?.get?.('content-length') ?? 0);
+    if (declared > MAX_BYTES) return null;
+
     const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength > MAX_BYTES) return null;
+
     const out = await sharp(buf)
       .resize(width, height, { fit: 'cover', position: 'centre' })
       .jpeg({ quality: 82 })
@@ -24,5 +64,7 @@ export async function remoteImageToJpegDataUrl(
     return `data:image/jpeg;base64,${out.toString('base64')}`;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }

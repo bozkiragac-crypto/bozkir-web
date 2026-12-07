@@ -64,14 +64,13 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(ba, bb);
 }
 
-function isAuthorizedDeep(request: Request, url: URL): boolean {
+function isAuthorizedDeep(request: Request): boolean {
   const expected = process.env.HEALTHCHECK_TOKEN?.trim();
   if (expected) {
     const auth = request.headers.get('authorization') ?? '';
     const bearer = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '';
     const headerToken = request.headers.get('x-healthcheck-token')?.trim() ?? '';
-    const queryToken = url.searchParams.get('token')?.trim() ?? '';
-    return [bearer, headerToken, queryToken].some((t) => t && safeEqual(t, expected));
+    return [bearer, headerToken].some((t) => t && safeEqual(t, expected));
   }
 
   // Token tanımlı değilse deep kontrolünü yalnızca iç/proxysiz isteklere aç.
@@ -88,8 +87,10 @@ function isAuthorizedDeep(request: Request, url: URL): boolean {
  * - Varsayılan (hafif): süreç ayakta mı — uptime izleme/healthcheck için.
  * - `?deep=1`: DB, nesne depolama ve sharp'ı da gerçekten yoklar; biri düşükse 503.
  *   Deep mod, yanlış yapılandırma/bilgi sızıntısını azaltmak için kısıtlıdır:
- *   `HEALTHCHECK_TOKEN` tanımlıysa token ister; aksi halde yalnızca iç/proxysiz
- *   isteklerde (örn. container içi Docker healthcheck) ayrıntı döndürür.
+ *   `HEALTHCHECK_TOKEN` tanımlıysa yalnızca `Authorization: Bearer` veya
+ *   `X-Healthcheck-Token` başlığıyla token ister; query string token kabul
+ *   edilmez. Aksi halde yalnızca iç/proxysiz isteklerde (örn. container içi
+ *   Docker healthcheck) ayrıntı döndürür.
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -107,7 +108,7 @@ export async function GET(request: Request) {
     return NextResponse.json(base, { headers });
   }
 
-  if (!isAuthorizedDeep(request, url)) {
+  if (!isAuthorizedDeep(request)) {
     return NextResponse.json(base, { status: 200, headers });
   }
 
