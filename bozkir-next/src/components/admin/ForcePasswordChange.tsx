@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Loader2, ShieldAlert } from 'lucide-react';
 import { completeForcedPasswordChange } from '@/lib/admin/safe-actions';
 
@@ -9,7 +8,6 @@ const field =
   'h-11 w-full rounded-md border border-border bg-surface px-3 text-sm outline-none focus:border-foreground';
 
 export function ForcePasswordChange({ username }: { username: string }) {
-  const router = useRouter();
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
@@ -24,8 +22,8 @@ export function ForcePasswordChange({ username }: { username: string }) {
     const res = await completeForcedPasswordChange(next);
     setBusy(false);
     if (!res.ok) return setError(res.error ?? 'Şifre güncellenemedi.');
-    router.replace('/admin');
-    router.refresh();
+    // Layout'taki "zorunlu şifre değişimi" dalından çıkmak için tam gezinme gerekir.
+    window.location.assign('/admin');
   }
 
   return (

@@ -9,7 +9,8 @@
  * Davranış:
  *   - Hesap yoksa owner olarak oluşturur.
  *   - Hesap varsa hiçbir şey yapmaz (entrypoint her restart'ta şifreyi ezmez).
- *   - --update verilirse şifreyi günceller, kilit/deneme sayacını sıfırlar.
+ *   - --update verilirse şifreyi günceller, kilit/deneme sayacını sıfırlar,
+ *     oturumları düşürür ve sonraki girişte şifre değişimini zorunlu kılar.
  *   - --reset-2fa verilirse TOTP secret'ını temizler.
  *
  * Env: DATABASE_URL, ADMIN_SEED_USERNAME, ADMIN_SEED_PASSWORD
@@ -110,6 +111,8 @@ try {
        SET password_hash = $2,
            failed_attempts = 0,
            locked_until = NULL,
+           must_change_password = TRUE,
+           session_version = session_version + 1,
            totp_secret = CASE WHEN $3 THEN NULL ELSE totp_secret END,
            totp_enabled = CASE WHEN $3 THEN FALSE ELSE totp_enabled END
        WHERE id = $1`,

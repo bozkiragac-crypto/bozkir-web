@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   getDb,
@@ -140,6 +140,8 @@ function baseUser(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  // Testte `x-real-ip` başlığı nginx arkasındaymış gibi okunur.
+  vi.stubEnv('TRUSTED_PROXY', '1');
   updates.length = 0;
   user = baseUser();
   compare.mockReset();
@@ -159,6 +161,10 @@ beforeEach(() => {
       },
     }),
   });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('admin giriÅŸ hÄ±z sÄ±nÄ±rÄ±', () => {
@@ -199,7 +205,7 @@ describe('admin giriÅŸ hÄ±z sÄ±nÄ±rÄ±', () => {
     expect(isRateLimitedSpy).not.toHaveBeenCalled();
   });
 
-  it('doÄŸru ÅŸifre sonrasÄ± hatalÄ± 2FA kodu ÅŸifre kotasÄ±nÄ± tÃ¼ketmez', async () => {
+  it('doğru şifre sonrası hatalı 2FA kodu TOTP kotasını tüketir, şifre kotasını tüketmez', async () => {
     user = baseUser({ totpEnabled: true, totpSecret: 'secret' });
     compare.mockResolvedValue(true);
 
@@ -208,7 +214,48 @@ describe('admin giriÅŸ hÄ±z sÄ±nÄ±rÄ±', () => {
     expect(res.ok).toBe(false);
     expect(res.requiresTotp).toBe(true);
     expect(res.error).toMatch(/rulama kodu hatal/);
-    expect(isRateLimitedSpy).not.toHaveBeenCalled();
-    expect(updates.some((u) => u.failedAttempts === 0 && u.lockedUntil === null)).toBe(true);
+    expect(isRateLimitedSpy).toHaveBeenCalledWith('totp:u1:1.2.3.4', 10);
+    expect(isRateLimitedSpy).toHaveBeenCalledWith('totp-ip:1.2.3.4', 30);
+    expect(isRateLimitedSpy).not.toHaveBeenCalledWith('login:bozkir:1.2.3.4', 10);
+    expect(isRateLimitedSpy).not.toHaveBeenCalledWith('login-ip:1.2.3.4', 30);
+    expect(updates.some((u) => u.failedAttempts === 1)).toBe(true);
+    expect(updates.some((u) => u.failedAttempts === 0 && u.lockedUntil === null)).toBe(false);
+    expect(logActivity).toHaveBeenCalledWith(
+      expect.anything(),
+      'login_totp_failed',
+      'auth',
+      'u1',
+      expect.any(String),
+    );
+  });
+
+  it('art arda hatalı 2FA denemeleri hesabı kilitler', async () => {
+    user = baseUser({ totpEnabled: true, totpSecret: 'secret', failedAttempts: 4 });
+    compare.mockResolvedValue(true);
+
+    const res = await signIn('bozkir', 'dogru-sifre', '000000');
+
+    expect(res.ok).toBe(false);
+    expect(res.requiresTotp).toBe(true);
+    expect(res.error).toMatch(/kilitlendi/);
+    expect(updates.some((u) => u.failedAttempts === 0 && u.lockedUntil instanceof Date)).toBe(true);
+  });
+
+  it('kilitli 2FA hesabında doğru şifre kilidi erken açmaz', async () => {
+    user = baseUser({
+      totpEnabled: true,
+      totpSecret: 'secret',
+      failedAttempts: 0,
+      lockedUntil: new Date(Date.now() + 10 * 60_000),
+    });
+    compare.mockResolvedValue(true);
+
+    const res = await signIn('bozkir', 'dogru-sifre');
+
+    expect(res.ok).toBe(false);
+    expect(res.requiresTotp).toBe(true);
+    expect(res.error).toMatch(/kilitli/);
+    expect(createSession).not.toHaveBeenCalled();
+    expect(updates.some((u) => u.failedAttempts === 0 && u.lockedUntil === null)).toBe(false);
   });
 });

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Download, Search } from 'lucide-react';
 import { getDb } from '@/lib/db/client';
 import { activityLog } from '@/lib/db/schema';
-import { getSession } from '@/lib/auth/session';
+import { getCurrentAdmin } from '@/lib/admin/guard';
 import { formatDateTime } from '@/lib/datetime';
 import {
   ACTION_LABEL,
@@ -43,7 +43,7 @@ export default async function AdminActivityPage({ searchParams }: PageProps) {
 
   const where = activityWhere(filters);
 
-  const [rows, [totalRow], actionRows, entityRows, session] = await Promise.all([
+  const [rows, [totalRow], actionRows, entityRows, admin] = await Promise.all([
     db
       .select()
       .from(activityLog)
@@ -54,7 +54,7 @@ export default async function AdminActivityPage({ searchParams }: PageProps) {
     db.select({ value: count() }).from(activityLog).where(where),
     db.selectDistinct({ action: activityLog.action }).from(activityLog),
     db.selectDistinct({ entity: activityLog.entity }).from(activityLog),
-    getSession(),
+    getCurrentAdmin(),
   ]);
 
   const total = totalRow?.value ?? 0;
@@ -85,7 +85,7 @@ export default async function AdminActivityPage({ searchParams }: PageProps) {
           >
             <Download className="h-3.5 w-3.5" /> CSV indir
           </a>
-          {session?.role === 'owner' && <ClearActivityButton />}
+          {admin?.role === 'owner' && <ClearActivityButton />}
         </div>
       </div>
 
@@ -185,7 +185,8 @@ export default async function AdminActivityPage({ searchParams }: PageProps) {
           className="mt-8 flex items-center justify-center gap-2"
         >
           {page > 1 && (
-            <Link prefetch={false}
+            <Link
+              prefetch={false}
               href={`/admin/aktivite${activityQueryString(filters, page - 1)}`}
               className="rounded-md border border-border px-3 py-1.5 text-xs transition-colors hover:bg-surface-2"
             >
@@ -196,7 +197,8 @@ export default async function AdminActivityPage({ searchParams }: PageProps) {
             {page} / {totalPages}
           </span>
           {page < totalPages && (
-            <Link prefetch={false}
+            <Link
+              prefetch={false}
               href={`/admin/aktivite${activityQueryString(filters, page + 1)}`}
               className="rounded-md border border-border px-3 py-1.5 text-xs transition-colors hover:bg-surface-2"
             >

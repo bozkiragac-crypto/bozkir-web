@@ -200,6 +200,7 @@ try {
   const hash = await bcrypt.hash(opts.password, 10);
   await client.query('BEGIN');
   let userId = target?.id;
+  const willActivate = Boolean(target && opts.activate && !target.is_active);
   if (target) {
     await client.query(
       `UPDATE admin_users
@@ -207,14 +208,16 @@ try {
            failed_attempts = 0,
            locked_until = NULL,
            is_active = CASE WHEN $3 THEN TRUE ELSE is_active END,
-           totp_secret = NULL,
-           totp_enabled = FALSE,
+           totp_secret = CASE WHEN $4 THEN NULL ELSE totp_secret END,
+           totp_enabled = CASE WHEN $4 THEN FALSE ELSE totp_enabled END,
            must_change_password = TRUE,
            session_version = session_version + 1
        WHERE id = $1`,
-      [target.id, hash, opts.activate],
+      [target.id, hash, opts.activate, opts.reset2fa],
     );
-    await client.query(`DELETE FROM admin_recovery_codes WHERE user_id = $1`, [target.id]);
+    if (opts.reset2fa) {
+      await client.query(`DELETE FROM admin_recovery_codes WHERE user_id = $1`, [target.id]);
+    }
   } else {
     const inserted = await client.query(
       `INSERT INTO admin_users (username, email, name, role, is_active, password_hash)
@@ -240,7 +243,7 @@ try {
 
   console.log(`✓ ${target ? 'Güncellendi' : 'Oluşturuldu'}: ${target?.username ?? identifier}`);
   if (opts.reset2fa) console.log('✓ 2FA sıfırlandı.');
-  if (opts.activate) console.log('✓ Hesap aktifleştirildi.');
+  if (willActivate) console.log('✓ Hesap aktifleştirildi.');
   console.log('Giriş: /admin/login');
 } catch (error) {
   await client.query('ROLLBACK').catch(() => {});

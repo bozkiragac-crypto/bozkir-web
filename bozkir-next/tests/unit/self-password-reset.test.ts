@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   updates: [] as Record<string, unknown>[],
   recoveryRows: [] as Array<Record<string, unknown>>,
   deletedRecovery: false,
+  consumeFails: false,
   insertedRecovery: [] as Record<string, unknown>[],
   rateLimited: false,
   verifyTotp: vi.fn(async () => true),
@@ -87,13 +88,27 @@ const db = {
   }),
   update: (table: unknown) => ({
     set: (patch: Record<string, unknown>) => ({
-      where: async () => {
-        const t = table as { username?: string };
-        if (t?.username) state.updates.push(patch);
-        if ((table as { id?: string }).id === 'id') {
-          const unused = state.recoveryRows.find((r) => !r.usedAt);
-          if (unused) Object.assign(unused, patch);
-        }
+      where: () => {
+        const isRecovery = typeof (table as { codeHash?: string })?.codeHash === 'string';
+        const run = async () => {
+          if (isRecovery) {
+            const unused = state.recoveryRows.find((r) => !r.usedAt);
+            if (unused && !state.consumeFails) Object.assign(unused, patch);
+          } else {
+            state.updates.push(patch);
+          }
+        };
+        return {
+          then: (resolve: (v: unknown[]) => unknown, reject: (e: unknown) => unknown) =>
+            run().then(() => resolve([]), reject),
+          returning: async () => {
+            if (!isRecovery || state.consumeFails) return [];
+            const unused = state.recoveryRows.find((r) => !r.usedAt);
+            if (!unused) return [];
+            Object.assign(unused, patch);
+            return [{ id: unused.id }];
+          },
+        };
       },
     }),
   }),
@@ -129,6 +144,7 @@ beforeEach(() => {
   state.updates = [];
   state.recoveryRows = [];
   state.deletedRecovery = false;
+  state.consumeFails = false;
   state.insertedRecovery = [];
   state.rateLimited = false;
   state.verifyTotp.mockReset();
@@ -186,5 +202,25 @@ describe('selfResetPassword', () => {
     expect(res.ok).toBe(true);
     expect(state.updates[0]).toMatchObject({ totpEnabled: false, mustChangePassword: false });
     expect(state.deletedRecovery).toBe(true);
+  });
+
+  it('kurtarma kodu eşzamanlı tüketildiyse ikinci istek şifreyi sıfırlamaz', async () => {
+    state.user = { ...state.user!, totpEnabled: false, totpSecret: null };
+    state.recoveryRows = [{ id: 'rc1', userId: 'u1', codeHash: 'good-hash', usedAt: null }];
+    state.consumeFails = true;
+    state.compare.mockImplementation(
+      (async (_code: string, hash: string) =>
+        hash === 'good-hash') as unknown as () => Promise<boolean>,
+    );
+
+    const res = await selfResetPassword({
+      identifier: 'bozkir',
+      code: 'ABCD-EFGH-JKMN',
+      newPassword: 'YeniSifre123',
+    });
+
+    expect(res.ok).toBe(false);
+    expect(state.updates).toHaveLength(0);
+    expect(state.deletedRecovery).toBe(false);
   });
 });

@@ -24,12 +24,23 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   // İmzalı token geçerli olsa bile kullanıcı pasifleştirilmiş/silinmiş/sürümü eski olabilir.
-  const pathname = (await headers()).get('x-pathname') ?? '';
-  const admin = session?.admin && pathname !== '/admin/login' ? await getCurrentAdmin() : null;
-  if (session?.admin && pathname !== '/admin/login' && !admin) {
+  const requestHeaders = await headers();
+  const pathname = requestHeaders.get('x-pathname') ?? '';
+  const isLogin = pathname === '/admin/login';
+  // Giriş server action'ı yanıtı yeniden render edilirken de bu layout çalışır.
+  // O anda `redirect('/admin')` fırlatmak, istemcide action redirect'i ile
+  // giriş sonrası tam gezinmeyi yarıştırıp bitmeyen `/admin?_rsc`
+  // navigasyon döngüsüne yol açar. Gezinmeyi istemci tamamlar.
+  const isServerAction = Boolean(requestHeaders.get('next-action'));
+  const admin = session?.admin && !(isLogin && isServerAction) ? await getCurrentAdmin() : null;
+  // Bayat imzalı çerezde login → admin → login döngüsü kurma: login her zaman açılır.
+  if (!isLogin && session?.admin && !admin) {
     redirect('/admin/login');
   }
-
+  // DB-doğrulanmış oturumla giriş sayfasına gelinirse panele dön.
+  if (isLogin && admin) {
+    redirect('/admin');
+  }
   return (
     <html lang="tr" dir="ltr" className={fontVariables} suppressHydrationWarning>
       <head>
@@ -39,13 +50,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <DictionaryProvider locale="tr" dictionary={getDictionary('tr')}>
           <ToastProvider>
             {/* Giriş sayfası: kabuk olmadan gösterilir. */}
-            {session?.admin ? (
-              admin?.mustChangePassword ? (
+            {admin ? (
+              admin.mustChangePassword ? (
                 <ForcePasswordChange username={admin.username ?? admin.email ?? 'Yönetici'} />
               ) : (
                 <AdminShell
-                  username={session.username || session.email || session.name}
-                  role={session.role}
+                  username={admin.username ?? admin.email ?? admin.name ?? 'Yönetici'}
+                  role={admin.role}
                 >
                   <AdminTabGuard />
                   {children}

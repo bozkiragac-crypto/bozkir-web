@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { signOut } from '@/app/admin/actions';
 import { ADMIN_GRACE_MS, ADMIN_SEEN_KEY, ADMIN_TAB_KEY } from '@/lib/admin/session-keys';
 
@@ -15,8 +14,6 @@ import { ADMIN_GRACE_MS, ADMIN_SEEN_KEY, ADMIN_TAB_KEY } from '@/lib/admin/sessi
  * dolduğunda davranış eskisi gibi kalır — yeni oturumda tekrar giriş istenir.
  */
 export function AdminTabGuard() {
-  const router = useRouter();
-
   useEffect(() => {
     try {
       if (sessionStorage.getItem(ADMIN_TAB_KEY) === '1') return;
@@ -31,9 +28,9 @@ export function AdminTabGuard() {
       return;
     }
     void signOut().finally(() => {
-      router.replace('/admin/login');
+      window.location.assign('/admin/login');
     });
-  }, [router]);
+  }, []);
 
   return null;
 }

@@ -1,7 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import { signIn } from '@/app/admin/actions';
 import { selfResetPassword } from '@/lib/admin/safe-actions';
 import { ADMIN_SEEN_KEY, ADMIN_TAB_KEY } from '@/lib/admin/session-keys';
@@ -21,7 +20,11 @@ export function LoginForm({ logoUrl }: { logoUrl?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
+  const totpRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (needsTotp) totpRef.current?.focus();
+  }, [needsTotp]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -80,7 +83,10 @@ export function LoginForm({ logoUrl }: { logoUrl?: string }) {
     } catch {
       // Depolama erişilemezse geç (gizli sekme vb.).
     }
-    router.replace('/admin');
+    // Giriş sayfası ile panel aynı layout segmentini paylaşır; istemci geçişinde
+    // layout yeniden çalışmadığı için panel kabuğu mount olmaz. Tam gezinme,
+    // oturumlu /admin isteğini sunucudan geçirip doğru kabuğu kurar.
+    window.location.assign('/admin');
   }
 
   const field =
@@ -125,15 +131,21 @@ export function LoginForm({ logoUrl }: { logoUrl?: string }) {
                 Doğrulama kodu (2FA)
               </span>
               <input
+                ref={totpRef}
                 type="text"
                 value={totp}
-                onChange={(e) => setTotp(e.target.value)}
+                onChange={(e) => setTotp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 required
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                pattern="\d{6}"
+                maxLength={6}
                 placeholder="6 haneli kod"
                 className={`${field} numerals`}
               />
+              <p className="text-xs text-muted-strong">
+                Authenticator uygulamanızdaki 6 haneli kodu girin.
+              </p>
             </label>
           )}
         </>

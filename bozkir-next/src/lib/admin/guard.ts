@@ -27,6 +27,21 @@ export async function getCurrentAdmin(): Promise<AdminUser | null> {
 export async function requireAdminUser(): Promise<AdminUser> {
   const user = await getCurrentAdmin();
   if (!user) throw new Error('Yetkisiz işlem. Lütfen yönetici hesabıyla giriş yapın.');
+  // Zorunlu şifre değişimi sunucu tarafında da uygulanır; aksi halde UI atlanarak
+  // geçici şifreyle üretilmiş oturum tüm admin action'larını çağırabilir.
+  if (user.mustChangePassword) {
+    throw new Error('Devam etmek için önce şifrenizi değiştirmeniz gerekiyor.');
+  }
+  return user;
+}
+
+/**
+ * Yalnızca zorunlu şifre değişimi, kendi şifresini değiştirme ve çıkış akışları
+ * için kullanılır. Diğer tüm action'lar `requireAdminUser()` kullanmalıdır.
+ */
+export async function requireAdminUserAllowPasswordChange(): Promise<AdminUser> {
+  const user = await getCurrentAdmin();
+  if (!user) throw new Error('Yetkisiz işlem. Lütfen yönetici hesabıyla giriş yapın.');
   return user;
 }
 

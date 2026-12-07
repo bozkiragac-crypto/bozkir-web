@@ -1,4 +1,4 @@
-import { getSession } from '@/lib/auth/session';
+import { getCurrentAdmin } from '@/lib/admin/guard';
 import { getSiteSettingsFresh } from '@/lib/data/settings';
 import { getDictionary } from '@/i18n/dictionaries';
 import { TEXT_GROUPS, getTextByPath } from '@/i18n/overrides';
@@ -8,8 +8,8 @@ import { SiteTextsEditor } from '@/components/admin/SiteTextsEditor';
 export const dynamic = 'force-dynamic';
 
 export default async function SiteTextsAdminPage() {
-  const session = await getSession();
-  if (session?.role !== 'owner') {
+  const admin = await getCurrentAdmin();
+  if (!admin || admin.role !== 'owner') {
     return (
       <div>
         <h1 className="text-2xl font-medium tracking-tight">Site Metinleri</h1>

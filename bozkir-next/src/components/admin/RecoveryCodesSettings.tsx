@@ -96,10 +96,12 @@ export function RecoveryCodesSettings({
                 <input
                   type="text"
                   value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
+                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   required
                   inputMode="numeric"
                   autoComplete="one-time-code"
+                  pattern="\d{6}"
+                  maxLength={6}
                   className={`${field} numerals`}
                   placeholder="6 haneli kod"
                 />

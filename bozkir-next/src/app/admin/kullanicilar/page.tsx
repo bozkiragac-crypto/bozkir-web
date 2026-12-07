@@ -1,15 +1,15 @@
 import { asc } from 'drizzle-orm';
 import { getDb } from '@/lib/db/client';
 import { adminUsers } from '@/lib/db/schema';
-import { getSession } from '@/lib/auth/session';
+import { getCurrentAdmin } from '@/lib/admin/guard';
 import { UsersManager } from '@/components/admin/UsersManager';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminUsersPage() {
-  const session = await getSession();
+  const admin = await getCurrentAdmin();
   const db = getDb();
-  if (!db || !session) {
+  if (!db || !admin) {
     return (
       <p className="rounded-lg border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">
         Veritabanı bağlantısı yok.
@@ -17,7 +17,7 @@ export default async function AdminUsersPage() {
     );
   }
 
-  if (session.role !== 'owner') {
+  if (admin.role !== 'owner') {
     return (
       <div>
         <h1 className="text-2xl font-medium tracking-tight">Kullanıcılar</h1>
@@ -32,7 +32,7 @@ export default async function AdminUsersPage() {
 
   return (
     <UsersManager
-      currentId={session.sub}
+      currentId={admin.id}
       users={rows.map((u) => ({
         id: u.id,
         username: u.username,

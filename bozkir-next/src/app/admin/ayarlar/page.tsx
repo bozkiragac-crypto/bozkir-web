@@ -1,4 +1,3 @@
-import { getSession } from '@/lib/auth/session';
 import { getCurrentAdmin } from '@/lib/admin/guard';
 import { getSiteSettings } from '@/lib/data/settings';
 import { getCategories } from '@/lib/api/categories';
@@ -10,8 +9,8 @@ import { TotpSettings } from '@/components/admin/TotpSettings';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminSettingsPage() {
-  const session = await getSession();
-  if (session?.role !== 'owner') {
+  const admin = await getCurrentAdmin();
+  if (!admin || admin.role !== 'owner') {
     return (
       <div>
         <h1 className="text-2xl font-medium tracking-tight">Site ayarları</h1>
@@ -22,11 +21,10 @@ export default async function AdminSettingsPage() {
     );
   }
 
-  const [settings, categories, campaigns, admin] = await Promise.all([
+  const [settings, categories, campaigns] = await Promise.all([
     getSiteSettings(),
     getCategories(),
     getActiveCampaigns('tr'),
-    getCurrentAdmin(),
   ]);
   const nav = (await dictForRequest('tr')).nav;
   const navLabels = {
@@ -42,7 +40,7 @@ export default async function AdminSettingsPage() {
 
   return (
     <div className="grid gap-6">
-      <TotpSettings enabled={admin?.totpEnabled ?? false} />
+      <TotpSettings enabled={admin.totpEnabled} />
       <SettingsForm
         initial={settings}
         categories={categories.map((c) => ({ slug: c.slug, name: c.name }))}

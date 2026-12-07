@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
-import { signOut } from '@/app/admin/actions';
+import { AdminUserMenu } from '@/components/admin/AdminUserMenu';
 import { siteConfig } from '@/config/site';
 
 const items = [
@@ -93,26 +93,8 @@ function NavList({ onNavigate, role }: { onNavigate?: () => void; role: string }
 
 function UserBox({ username, role }: { username: string; role: string }) {
   return (
-    <div className="mt-8 border-t border-border pt-5 text-xs text-muted">
-      <p className="truncate">{username}</p>
-      <p className="mt-1 text-[0.65rem] uppercase tracking-[0.14em] text-muted">{role}</p>
-      <div className="mt-3 flex flex-col gap-2">
-        <Link
-          href="/admin/hesap"
-          prefetch={false}
-          className="text-sm font-medium text-muted-strong hover:text-foreground"
-        >
-          Hesabım
-        </Link>
-        <form action={signOut}>
-          <button
-            type="submit"
-            className="text-sm font-medium text-muted-strong hover:text-foreground"
-          >
-            Çıkış Yap
-          </button>
-        </form>
-      </div>
+    <div className="mt-8 border-t border-border pt-5">
+      <AdminUserMenu username={username} role={role} />
     </div>
   );
 }

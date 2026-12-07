@@ -110,6 +110,11 @@ export async function updateUser(
   }
 
   const patch: Record<string, unknown> = { ...data };
+  // Rol veya aktiflik değişimi mevcut oturumun yetkisini değiştirir; eski token'ı
+  // geçersizleştirmek için sessionVersion artırılır.
+  if (data.role !== target.role || data.isActive !== target.isActive) {
+    patch.sessionVersion = sql`${adminUsers.sessionVersion} + 1`;
+  }
   // Şifre güncellemesi artık owner tarafından "Şifreyi sıfırla" akışıyla yapılır.
 
   await db.update(adminUsers).set(patch).where(eq(adminUsers.id, input.id));
