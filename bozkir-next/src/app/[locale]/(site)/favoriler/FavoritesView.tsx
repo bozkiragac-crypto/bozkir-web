@@ -130,7 +130,7 @@ export function FavoritesView() {
                           alt={product?.name ?? ref.name}
                           fill
                           sizes="(max-width: 768px) 50vw, 25vw"
-                          className="object-cover transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-105"
+                          className="object-contain p-2 transition-transform duration-700 ease-[var(--ease-out-expo)]"
                         />
                       ) : (
                         <ImagePlaceholder iconClassName="h-5 w-5" />

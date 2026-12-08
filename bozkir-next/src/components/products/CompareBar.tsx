@@ -27,7 +27,15 @@ export function CompareBar() {
               key={p.slug}
               className="relative h-12 w-12 flex-none overflow-hidden rounded-full border-2 border-background bg-surface-2"
             >
-              {p.image ? <Image src={p.image} alt={p.name} fill sizes="48px" className="object-cover" /> : null}
+              {p.image ? (
+                <Image
+                  src={p.image}
+                  alt={p.name}
+                  fill
+                  sizes="48px"
+                  className="object-contain p-1"
+                />
+              ) : null}
             </span>
           ))}
         </div>

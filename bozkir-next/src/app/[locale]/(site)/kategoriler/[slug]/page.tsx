@@ -37,10 +37,7 @@ function str(v: string | string[] | undefined) {
   return typeof v === 'string' ? v : undefined;
 }
 
-export async function generateMetadata({
-  params,
-  searchParams,
-}: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const [{ slug, locale: localeParam }, sp] = await Promise.all([params, searchParams]);
   const localeParamOrNull = localeParam ?? undefined;
   const locale = isLocale(localeParamOrNull) ? localeParamOrNull : undefined;
@@ -162,7 +159,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
 
       <Container className="pb-16">
         <Reveal>
-          <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-surface-2 md:aspect-[21/9]">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-surface-2 md:aspect-[16/9]">
             {category.heroImage ? (
               <SmartImage
                 src={category.heroImage}
@@ -170,7 +167,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
                 fill
                 sizes="100vw"
                 priority
-                className="object-cover"
+                className="object-contain p-2"
               />
             ) : (
               <div className="flex h-full items-center justify-center text-sm text-muted">

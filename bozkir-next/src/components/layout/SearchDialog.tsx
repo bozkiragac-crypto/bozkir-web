@@ -372,7 +372,7 @@ export function SearchDialog({ open, onClose }: SearchDialogProps) {
                             alt=""
                             fill
                             sizes="40px"
-                            className="object-cover"
+                            className="object-contain p-0.5"
                           />
                         ) : null}
                       </span>
@@ -418,7 +418,9 @@ export function SearchDialog({ open, onClose }: SearchDialogProps) {
                       className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm text-muted-strong transition-colors hover:border-foreground hover:text-foreground focus-visible:border-foreground focus-visible:text-foreground"
                     >
                       {c.name}
-                      {c.count ? <span className="numerals text-xs text-muted">({c.count})</span> : null}
+                      {c.count ? (
+                        <span className="numerals text-xs text-muted">({c.count})</span>
+                      ) : null}
                     </button>
                   ))}
                 </div>

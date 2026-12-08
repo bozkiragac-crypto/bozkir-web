@@ -18,7 +18,7 @@ function Cover({ catalog, placeholder }: { catalog: Catalog; placeholder: string
           alt={catalog.title}
           fill
           sizes="(max-width: 768px) 80vw, 320px"
-          className="object-cover"
+          className="object-contain p-2"
         />
       ) : (
         <div className="flex h-full flex-col items-center justify-center gap-4 text-muted">
@@ -58,14 +58,12 @@ export async function CatalogSection({ locale }: { locale: Locale }) {
                   alt={catalog.title}
                   fill
                   sizes="(max-width: 640px) 50vw, 128px"
-                  className="object-cover"
+                  className="object-contain p-1.5"
                 />
               ) : (
                 <div className="flex h-full flex-col items-center justify-center gap-3 text-muted">
                   <FileText className="h-8 w-8" />
-                  <span className="text-xs tracking-[0.12em] uppercase">
-                    {h.placeholder}
-                  </span>
+                  <span className="text-xs tracking-[0.12em] uppercase">{h.placeholder}</span>
                 </div>
               )}
               <span className="absolute start-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-xs tracking-[0.12em] text-white uppercase">
@@ -127,7 +125,7 @@ export async function CatalogSection({ locale }: { locale: Locale }) {
                       alt={catalog.title}
                       fill
                       sizes="160px"
-                      className="object-cover"
+                      className="object-contain p-2"
                     />
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-3 text-muted">

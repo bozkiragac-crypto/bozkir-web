@@ -264,7 +264,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
                       fill
                       sizes="80px"
                       onError={() => setBroken((b) => ({ ...b, [i]: true }))}
-                      className="object-cover"
+                      className="object-contain p-1"
                     />
                   ) : (
                     <ImagePlaceholder iconClassName="h-4 w-4" />

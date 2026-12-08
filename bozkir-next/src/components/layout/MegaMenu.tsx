@@ -85,7 +85,7 @@ export function MegaMenu({
               alt={activeCategory.name}
               fill
               sizes="(max-width: 1280px) 50vw, 40vw"
-              className="object-cover"
+              className="object-contain p-4"
             />
           ) : (
             <div className="flex h-full min-h-[320px] w-full items-center justify-center bg-surface-2 text-sm text-muted">

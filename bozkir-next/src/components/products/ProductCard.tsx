@@ -118,7 +118,7 @@ export function ProductCard({
                 priority={priority}
                 sizes="(max-width: 768px) 50vw, 25vw"
                 onError={() => setBroken(true)}
-                className="object-cover transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-105"
+                className="object-contain p-2 transition-transform duration-700 ease-[var(--ease-out-expo)]"
               />
               {/* 2. görsel yalnız hover/focus'ta yüklenir (bant genişliği tasarrufu). */}
               {secondImage && hover && !brokenAlt ? (
@@ -128,7 +128,7 @@ export function ProductCard({
                   fill
                   sizes="(max-width: 768px) 50vw, 25vw"
                   onError={() => setBrokenAlt(true)}
-                  className="object-cover opacity-0 transition-opacity duration-700 ease-[var(--ease-out-expo)] group-hover:opacity-100"
+                  className="object-contain p-2 opacity-0 transition-opacity duration-700 ease-[var(--ease-out-expo)] group-hover:opacity-100"
                 />
               ) : null}
             </>

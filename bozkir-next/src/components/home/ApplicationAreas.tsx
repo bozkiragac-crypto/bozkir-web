@@ -39,7 +39,7 @@ export async function ApplicationAreas({
                   alt={item.title}
                   fill
                   sizes="(max-width: 768px) 100vw, 33vw"
-                  className="object-cover transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-105"
+                  className="object-contain p-2 transition-transform duration-700 ease-[var(--ease-out-expo)]"
                 />
               ) : (
                 <div className="flex h-full items-center justify-center text-xs tracking-[0.14em] text-muted uppercase">
@@ -47,7 +47,9 @@ export async function ApplicationAreas({
                 </div>
               )}
             </div>
-            <h3 className="mt-3 text-sm font-medium tracking-tight md:mt-5 md:text-lg">{item.title}</h3>
+            <h3 className="mt-3 text-sm font-medium tracking-tight md:mt-5 md:text-lg">
+              {item.title}
+            </h3>
             {item.description && (
               <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-muted-strong md:mt-2 md:text-sm">
                 {item.description}
@@ -63,7 +65,11 @@ export async function ApplicationAreas({
 
   return (
     <Container className="pad-band">
-      <SectionHeading eyebrow={block.subtitle || h.applications} title={block.title} body={block.body} />
+      <SectionHeading
+        eyebrow={block.subtitle || h.applications}
+        title={block.title}
+        body={block.body}
+      />
       {grid}
     </Container>
   );

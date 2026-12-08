@@ -155,295 +155,296 @@ export function CompareView({ logo }: { logo?: string }) {
           className="print:pt-0 print:pb-4"
         />
         <Container className="pb-28 print:pb-0">
-        {imported > 0 && (
-          <p className="no-print mb-6 rounded-lg border border-border bg-surface px-5 py-3 text-sm text-muted-strong">
-            {t('favorites.imported')}
-          </p>
-        )}
-        {!ready ? (
-          <p className="py-20 text-center text-sm text-muted">{t('common.loading')}</p>
-        ) : items.length === 0 ? (
-          <div className="py-20 text-center">
-            <Scale className="mx-auto h-10 w-10 text-muted" />
-            <p className="mt-5 text-lg">{t('compare.empty')}</p>
-            <p className="mt-2 text-sm text-muted-strong">{t('compare.emptyHint')}</p>
-            <Link
-              href="/urunler"
-              className="mt-8 inline-flex h-12 items-center rounded-full bg-foreground px-7 text-sm font-medium text-background"
-            >
-              {t('nav.products')}
-            </Link>
-          </div>
-        ) : (
-          <>
-            <div className="no-print mt-10 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <p className="numerals text-sm text-muted-strong">
-                  {items.length}/4 {t('compare.counter')} {items.length < 2 && t('compare.minTwo')}
-                </p>
-                {items.length > 1 && differing.size > 0 && (
+          {imported > 0 && (
+            <p className="no-print mb-6 rounded-lg border border-border bg-surface px-5 py-3 text-sm text-muted-strong">
+              {t('favorites.imported')}
+            </p>
+          )}
+          {!ready ? (
+            <p className="py-20 text-center text-sm text-muted">{t('common.loading')}</p>
+          ) : items.length === 0 ? (
+            <div className="py-20 text-center">
+              <Scale className="mx-auto h-10 w-10 text-muted" />
+              <p className="mt-5 text-lg">{t('compare.empty')}</p>
+              <p className="mt-2 text-sm text-muted-strong">{t('compare.emptyHint')}</p>
+              <Link
+                href="/urunler"
+                className="mt-8 inline-flex h-12 items-center rounded-full bg-foreground px-7 text-sm font-medium text-background"
+              >
+                {t('nav.products')}
+              </Link>
+            </div>
+          ) : (
+            <>
+              <div className="no-print mt-10 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="numerals text-sm text-muted-strong">
+                    {items.length}/4 {t('compare.counter')}{' '}
+                    {items.length < 2 && t('compare.minTwo')}
+                  </p>
+                  {items.length > 1 && differing.size > 0 && (
+                    <button
+                      type="button"
+                      aria-pressed={onlyDiff}
+                      onClick={() => setOnlyDiff((value) => !value)}
+                      className={cn(
+                        'inline-flex h-11 items-center gap-2 rounded-full border px-4 text-sm transition',
+                        onlyDiff
+                          ? 'border-transparent bg-foreground text-background'
+                          : 'border-border text-muted-strong hover:border-foreground hover:text-foreground',
+                      )}
+                    >
+                      {onlyDiff ? t('compare.showAll') : t('compare.onlyDiff')}
+                      <span className="numerals text-xs opacity-80">
+                        {t('compare.diffCount').replace('{count}', String(differing.size))}
+                      </span>
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <PrintButton />
+                  <ShareListButton slugs={compare.map((c) => c.slug)} />
                   <button
                     type="button"
-                    aria-pressed={onlyDiff}
-                    onClick={() => setOnlyDiff((value) => !value)}
-                    className={cn(
-                      'inline-flex h-11 items-center gap-2 rounded-full border px-4 text-sm transition',
-                      onlyDiff
-                        ? 'border-transparent bg-foreground text-background'
-                        : 'border-border text-muted-strong hover:border-foreground hover:text-foreground',
-                    )}
+                    onClick={clearCompare}
+                    className="inline-flex h-11 items-center gap-2 rounded-full border border-border px-4 text-sm text-muted-strong transition hover:border-foreground hover:text-foreground"
                   >
-                    {onlyDiff ? t('compare.showAll') : t('compare.onlyDiff')}
-                    <span className="numerals text-xs opacity-80">
-                      {t('compare.diffCount').replace('{count}', String(differing.size))}
-                    </span>
+                    <Trash2 className="h-4 w-4" /> {t('favorites.clear')}
                   </button>
-                )}
+                  <Link
+                    href={quoteHref}
+                    aria-disabled={items.length < 2 || undefined}
+                    tabIndex={items.length < 2 ? -1 : undefined}
+                    className={`inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-medium ${
+                      items.length >= 2
+                        ? 'bg-foreground text-background'
+                        : 'pointer-events-none bg-surface-2 text-muted'
+                    }`}
+                  >
+                    {t('compare.quoteAll')} <ArrowRight className="h-4 w-4 rtl:-scale-x-100" />
+                  </Link>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-3">
-                <PrintButton />
-                <ShareListButton slugs={compare.map((c) => c.slug)} />
-                <button
-                  type="button"
-                  onClick={clearCompare}
-                  className="inline-flex h-11 items-center gap-2 rounded-full border border-border px-4 text-sm text-muted-strong transition hover:border-foreground hover:text-foreground"
-                >
-                  <Trash2 className="h-4 w-4" /> {t('favorites.clear')}
-                </button>
-                <Link
-                  href={quoteHref}
-                  aria-disabled={items.length < 2 || undefined}
-                  tabIndex={items.length < 2 ? -1 : undefined}
-                  className={`inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-medium ${
-                    items.length >= 2
-                      ? 'bg-foreground text-background'
-                      : 'pointer-events-none bg-surface-2 text-muted'
-                  }`}
-                >
-                  {t('compare.quoteAll')} <ArrowRight className="h-4 w-4 rtl:-scale-x-100" />
-                </Link>
-              </div>
-            </div>
 
-            {/* Mobil: kart yığını */}
-            <div className="no-print mt-8 grid gap-5 md:hidden">
-              {items.map(({ ref, product }, productIndex) => {
-                const src = product?.thumbnail ?? product?.images?.[0] ?? ref.image;
-                return (
-                  <div key={ref.slug} className="rounded-xl border border-border bg-surface p-5">
-                    <div className="flex items-start gap-4">
-                      <Link
-                        href={`/urunler/${ref.slug}`}
-                        className="relative block h-24 w-24 flex-none overflow-hidden rounded-lg bg-surface-2"
-                      >
-                        {src ? (
-                          <Image
-                            src={src}
-                            alt={product?.name ?? ref.name}
-                            fill
-                            sizes="96px"
-                            className="object-cover"
-                          />
-                        ) : (
-                          <ImagePlaceholder iconClassName="h-5 w-5" />
-                        )}
-                      </Link>
-                      <div className="min-w-0 flex-1">
+              {/* Mobil: kart yığını */}
+              <div className="no-print mt-8 grid gap-5 md:hidden">
+                {items.map(({ ref, product }, productIndex) => {
+                  const src = product?.thumbnail ?? product?.images?.[0] ?? ref.image;
+                  return (
+                    <div key={ref.slug} className="rounded-xl border border-border bg-surface p-5">
+                      <div className="flex items-start gap-4">
                         <Link
                           href={`/urunler/${ref.slug}`}
-                          className="text-base font-medium leading-snug"
+                          className="relative block h-24 w-24 flex-none overflow-hidden rounded-lg bg-surface-2"
                         >
-                          {product?.name ?? ref.name}
+                          {src ? (
+                            <Image
+                              src={src}
+                              alt={product?.name ?? ref.name}
+                              fill
+                              sizes="96px"
+                              className="object-contain p-1"
+                            />
+                          ) : (
+                            <ImagePlaceholder iconClassName="h-5 w-5" />
+                          )}
                         </Link>
-                        <button
-                          type="button"
-                          onClick={() => removeCompare(ref.slug)}
-                          aria-label={t('quote.removeProduct')}
-                          className="mt-3 inline-flex h-11 items-center gap-1.5 rounded-full border border-border px-3 text-xs text-muted-strong transition hover:border-foreground hover:text-foreground"
-                        >
-                          <X className="h-3.5 w-3.5" /> {t('quote.removeProduct')}
-                        </button>
-                      </div>
-                    </div>
-                    <dl className="mt-4 divide-y divide-border border-t border-border">
-                      {visibleRows.map((row) => {
-                        const value = row.values[productIndex] ?? '—';
-                        const hi = differing.has(row.label);
-                        return (
-                          <div
-                            key={row.label}
-                            className="flex items-center justify-between gap-4 py-2.5 text-sm"
-                          >
-                            <dt className="text-xs tracking-[0.14em] text-muted uppercase">
-                              {row.label}
-                            </dt>
-                            <dd
-                              className={cn(
-                                'min-w-0 break-words text-end',
-                                row.numerals && 'numerals',
-                                hi ? 'font-medium' : 'text-muted-strong',
-                              )}
-                            >
-                              {value}
-                            </dd>
-                          </div>
-                        );
-                      })}
-                    </dl>
-                    <div className="mt-4 flex gap-2">
-                      <Link
-                        href={`/urunler/${ref.slug}`}
-                        className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-border text-xs transition hover:border-foreground"
-                      >
-                        {t('common.viewProduct')}
-                      </Link>
-                      <Link
-                        href={`/teklif-al?urun=${encodeURIComponent(ref.slug)}`}
-                        className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-foreground text-xs text-background"
-                      >
-                        {t('common.getQuote')}
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Karşılaştırma tablosu (masaüstü) */}
-            <div className="mt-8 hidden overflow-x-auto pb-4 md:block print:block">
-              <table className="w-full min-w-[640px] border-collapse text-start text-sm">
-                <caption className="sr-only">{t('compare.title')}</caption>
-                <thead>
-                  <tr>
-                    <th
-                      scope="col"
-                      className="sticky start-0 z-10 w-28 bg-background pb-4 align-bottom"
-                    />
-                    {items.map(({ ref, product }) => (
-                      <th
-                        key={ref.slug}
-                        scope="col"
-                        className="bg-background pb-4 pe-4 align-bottom"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => removeCompare(ref.slug)}
-                          aria-label={t('quote.removeProduct')}
-                          className="no-print float-end flex h-11 w-11 items-center justify-center rounded-full border border-border text-muted-strong transition hover:border-foreground hover:text-foreground"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                        <Link href={`/urunler/${ref.slug}`} className="group block">
-                          <div className="relative aspect-square w-40 overflow-hidden rounded-md bg-surface-2">
-                            {(product?.thumbnail ?? product?.images?.[0] ?? ref.image) ? (
-                              <Image
-                                src={
-                                  (product?.thumbnail ??
-                                    product?.images?.[0] ??
-                                    ref.image) as string
-                                }
-                                alt={product?.name ?? ref.name}
-                                fill
-                                sizes="160px"
-                                className="object-cover transition-transform duration-700 group-hover:scale-105"
-                              />
-                            ) : (
-                              <ImagePlaceholder iconClassName="h-5 w-5" />
-                            )}
-                          </div>
-                          <p className="mt-3 max-w-[10rem] text-sm font-medium leading-snug">
-                            {product?.name ?? ref.name}
-                          </p>
-                        </Link>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {visibleRows.map((row) => {
-                    const highlight = new Set(row.values).size > 1;
-                    return (
-                      <tr key={row.label}>
-                        <th className="sticky start-0 z-10 bg-background py-4 pe-4 text-xs font-normal tracking-[0.14em] text-muted uppercase">
-                          {row.label}
-                        </th>
-                        {row.values.map((value, i) => (
-                          <td
-                            key={items[i]?.ref.slug ?? i}
-                            className={cn('py-4 pe-4', row.numerals && 'numerals')}
-                          >
-                            <span
-                              className={cn(
-                                highlight
-                                  ? 'rounded-md bg-surface-2 px-2 py-1 font-medium'
-                                  : 'text-muted-strong',
-                              )}
-                            >
-                              {value}
-                            </span>
-                          </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-                  <tr>
-                    <th className="sticky start-0 z-10 bg-background py-4 pe-4 text-xs font-normal tracking-[0.14em] text-muted uppercase">
-                      {t('compare.actions')}
-                    </th>
-                    {items.map(({ ref }) => (
-                      <td key={ref.slug} className="py-4 pe-4">
-                        <div className="flex flex-wrap gap-2">
+                        <div className="min-w-0 flex-1">
                           <Link
                             href={`/urunler/${ref.slug}`}
-                            className="inline-flex h-11 items-center rounded-full border border-border px-4 text-xs transition hover:border-foreground"
+                            className="text-base font-medium leading-snug"
                           >
-                            {t('common.viewProduct')}
+                            {product?.name ?? ref.name}
                           </Link>
-                          <Link
-                            href={`/teklif-al?urun=${encodeURIComponent(ref.slug)}`}
-                            className="inline-flex h-11 items-center rounded-full bg-foreground px-4 text-xs text-background"
+                          <button
+                            type="button"
+                            onClick={() => removeCompare(ref.slug)}
+                            aria-label={t('quote.removeProduct')}
+                            className="mt-3 inline-flex h-11 items-center gap-1.5 rounded-full border border-border px-3 text-xs text-muted-strong transition hover:border-foreground hover:text-foreground"
                           >
-                            {t('common.getQuote')}
-                          </Link>
+                            <X className="h-3.5 w-3.5" /> {t('quote.removeProduct')}
+                          </button>
                         </div>
-                      </td>
-                    ))}
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* Favorilerden hızlı ekleme */}
-            {favorites.length > 0 && (
-              <div className="no-print mt-10">
-                <h2 className="text-lg font-medium tracking-tight">
-                  {t('compare.addFromFavorites')}
-                </h2>
-                <ul className="mt-4 flex flex-wrap gap-3">
-                  {favorites.map((f) => {
-                    const inList = compare.some((c) => c.slug === f.slug);
-                    return (
-                      <li key={f.slug}>
-                        <button
-                          type="button"
-                          onClick={() => toggleCompare(f)}
-                          disabled={inList}
-                          className={`inline-flex h-11 items-center gap-2 rounded-full border px-4 text-sm transition ${
-                            inList
-                              ? 'border-transparent bg-foreground text-background'
-                              : 'border-border hover:border-foreground'
-                          }`}
+                      </div>
+                      <dl className="mt-4 divide-y divide-border border-t border-border">
+                        {visibleRows.map((row) => {
+                          const value = row.values[productIndex] ?? '—';
+                          const hi = differing.has(row.label);
+                          return (
+                            <div
+                              key={row.label}
+                              className="flex items-center justify-between gap-4 py-2.5 text-sm"
+                            >
+                              <dt className="text-xs tracking-[0.14em] text-muted uppercase">
+                                {row.label}
+                              </dt>
+                              <dd
+                                className={cn(
+                                  'min-w-0 break-words text-end',
+                                  row.numerals && 'numerals',
+                                  hi ? 'font-medium' : 'text-muted-strong',
+                                )}
+                              >
+                                {value}
+                              </dd>
+                            </div>
+                          );
+                        })}
+                      </dl>
+                      <div className="mt-4 flex gap-2">
+                        <Link
+                          href={`/urunler/${ref.slug}`}
+                          className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-border text-xs transition hover:border-foreground"
                         >
-                          {f.name}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
+                          {t('common.viewProduct')}
+                        </Link>
+                        <Link
+                          href={`/teklif-al?urun=${encodeURIComponent(ref.slug)}`}
+                          className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-foreground text-xs text-background"
+                        >
+                          {t('common.getQuote')}
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            )}
-          </>
-        )}
+
+              {/* Karşılaştırma tablosu (masaüstü) */}
+              <div className="mt-8 hidden overflow-x-auto pb-4 md:block print:block">
+                <table className="w-full min-w-[640px] border-collapse text-start text-sm">
+                  <caption className="sr-only">{t('compare.title')}</caption>
+                  <thead>
+                    <tr>
+                      <th
+                        scope="col"
+                        className="sticky start-0 z-10 w-28 bg-background pb-4 align-bottom"
+                      />
+                      {items.map(({ ref, product }) => (
+                        <th
+                          key={ref.slug}
+                          scope="col"
+                          className="bg-background pb-4 pe-4 align-bottom"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => removeCompare(ref.slug)}
+                            aria-label={t('quote.removeProduct')}
+                            className="no-print float-end flex h-11 w-11 items-center justify-center rounded-full border border-border text-muted-strong transition hover:border-foreground hover:text-foreground"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                          <Link href={`/urunler/${ref.slug}`} className="group block">
+                            <div className="relative aspect-square w-40 overflow-hidden rounded-md bg-surface-2">
+                              {(product?.thumbnail ?? product?.images?.[0] ?? ref.image) ? (
+                                <Image
+                                  src={
+                                    (product?.thumbnail ??
+                                      product?.images?.[0] ??
+                                      ref.image) as string
+                                  }
+                                  alt={product?.name ?? ref.name}
+                                  fill
+                                  sizes="160px"
+                                  className="object-contain p-2 transition-transform duration-700"
+                                />
+                              ) : (
+                                <ImagePlaceholder iconClassName="h-5 w-5" />
+                              )}
+                            </div>
+                            <p className="mt-3 max-w-[10rem] text-sm font-medium leading-snug">
+                              {product?.name ?? ref.name}
+                            </p>
+                          </Link>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {visibleRows.map((row) => {
+                      const highlight = new Set(row.values).size > 1;
+                      return (
+                        <tr key={row.label}>
+                          <th className="sticky start-0 z-10 bg-background py-4 pe-4 text-xs font-normal tracking-[0.14em] text-muted uppercase">
+                            {row.label}
+                          </th>
+                          {row.values.map((value, i) => (
+                            <td
+                              key={items[i]?.ref.slug ?? i}
+                              className={cn('py-4 pe-4', row.numerals && 'numerals')}
+                            >
+                              <span
+                                className={cn(
+                                  highlight
+                                    ? 'rounded-md bg-surface-2 px-2 py-1 font-medium'
+                                    : 'text-muted-strong',
+                                )}
+                              >
+                                {value}
+                              </span>
+                            </td>
+                          ))}
+                        </tr>
+                      );
+                    })}
+                    <tr>
+                      <th className="sticky start-0 z-10 bg-background py-4 pe-4 text-xs font-normal tracking-[0.14em] text-muted uppercase">
+                        {t('compare.actions')}
+                      </th>
+                      {items.map(({ ref }) => (
+                        <td key={ref.slug} className="py-4 pe-4">
+                          <div className="flex flex-wrap gap-2">
+                            <Link
+                              href={`/urunler/${ref.slug}`}
+                              className="inline-flex h-11 items-center rounded-full border border-border px-4 text-xs transition hover:border-foreground"
+                            >
+                              {t('common.viewProduct')}
+                            </Link>
+                            <Link
+                              href={`/teklif-al?urun=${encodeURIComponent(ref.slug)}`}
+                              className="inline-flex h-11 items-center rounded-full bg-foreground px-4 text-xs text-background"
+                            >
+                              {t('common.getQuote')}
+                            </Link>
+                          </div>
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Favorilerden hızlı ekleme */}
+              {favorites.length > 0 && (
+                <div className="no-print mt-10">
+                  <h2 className="text-lg font-medium tracking-tight">
+                    {t('compare.addFromFavorites')}
+                  </h2>
+                  <ul className="mt-4 flex flex-wrap gap-3">
+                    {favorites.map((f) => {
+                      const inList = compare.some((c) => c.slug === f.slug);
+                      return (
+                        <li key={f.slug}>
+                          <button
+                            type="button"
+                            onClick={() => toggleCompare(f)}
+                            disabled={inList}
+                            className={`inline-flex h-11 items-center gap-2 rounded-full border px-4 text-sm transition ${
+                              inList
+                                ? 'border-transparent bg-foreground text-background'
+                                : 'border-border hover:border-foreground'
+                            }`}
+                          >
+                            {f.name}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
         </Container>
       </div>
     </div>

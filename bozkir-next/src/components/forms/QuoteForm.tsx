@@ -428,7 +428,7 @@ export function QuoteForm({
                   <img
                     src={p.image}
                     alt=""
-                    className="h-16 w-16 flex-none rounded-lg object-cover"
+                    className="h-16 w-16 flex-none rounded-lg bg-surface-2 object-contain p-1"
                   />
                 ) : null}
                 <div className="min-w-0 flex-1">
@@ -543,7 +543,7 @@ export function QuoteForm({
                     <img
                       src={product.image}
                       alt=""
-                      className="h-10 w-10 flex-none rounded-md object-cover"
+                      className="h-10 w-10 flex-none rounded-md bg-surface-2 object-contain p-0.5"
                     />
                   ) : (
                     <span className="flex h-10 w-10 flex-none items-center justify-center rounded-md bg-surface-2 text-muted">
@@ -746,7 +746,6 @@ export function QuoteForm({
         >
           {isSubmitting ? t('quote.submitting') : t('quote.submit')}
         </Button>
-
       </div>
 
       <p className="text-xs leading-relaxed text-muted">{t('quote.privacyNote')}</p>

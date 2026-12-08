@@ -36,13 +36,13 @@ export async function CategoryStrip({
         }
       />
 
-      <div className="mt-12 grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-4 md:gap-x-4 md:gap-y-10">
+      <div
+        data-testid="category-strip"
+        className="mt-12 grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-4 md:gap-x-4 md:gap-y-10"
+      >
         {items.map((category, i) => (
           <Reveal key={category.id} delay={i * 0.04}>
-            <Link
-              href={`/kategoriler/${category.slug}`}
-              className="group block"
-            >
+            <Link href={`/kategoriler/${category.slug}`} className="group block">
               <div className="sheen relative aspect-[4/5] overflow-hidden rounded-lg bg-surface-2 ring-1 ring-transparent transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-expo)] group-hover:-translate-y-1 group-hover:shadow-[var(--card-shadow)] group-hover:ring-border-strong">
                 {category.thumbnail ? (
                   <Image
@@ -50,7 +50,7 @@ export async function CategoryStrip({
                     alt={category.name}
                     fill
                     sizes="(max-width: 768px) 50vw, 25vw"
-                    className="object-cover transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-105"
+                    className="object-contain p-2 transition-transform duration-700 ease-[var(--ease-out-expo)]"
                   />
                 ) : (
                   <div className="flex h-full items-center justify-center text-xs tracking-[0.14em] text-muted uppercase">

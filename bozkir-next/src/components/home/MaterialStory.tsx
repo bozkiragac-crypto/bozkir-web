@@ -97,7 +97,7 @@ export function MaterialStory({ categories }: MaterialStoryProps) {
                       alt={c.name}
                       fill
                       sizes="78vw"
-                      className="object-cover"
+                      className="object-contain p-2"
                     />
                   ) : (
                     <div className="flex h-full items-center justify-center text-sm text-muted">
@@ -216,11 +216,12 @@ export function MaterialStory({ categories }: MaterialStoryProps) {
                 {items.map((c, i) => (
                   <div
                     key={c.id}
+                    data-testid="story-slide"
                     className={cn(
                       // Geçiş, kategori başına kaydırma süresinden kısa olmalı;
                       // aksi halde görsel bir sonraki adıma tam oturmadan geçiyor.
-                      'absolute inset-0 transition-[opacity,transform] duration-[600ms] ease-[var(--ease-out-expo)]',
-                      i === active ? 'scale-105 opacity-100' : 'scale-100 opacity-0',
+                      'absolute inset-0 transition-opacity duration-[600ms] ease-[var(--ease-out-expo)]',
+                      i === active ? 'opacity-100' : 'opacity-0',
                     )}
                     aria-hidden={i !== active}
                   >
@@ -230,7 +231,7 @@ export function MaterialStory({ categories }: MaterialStoryProps) {
                         alt={c.name}
                         fill
                         sizes="(max-width: 1024px) 100vw, 55vw"
-                        className="object-cover"
+                        className="object-contain p-4"
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center text-sm text-muted">
