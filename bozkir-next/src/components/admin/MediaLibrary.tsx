@@ -164,7 +164,8 @@ export function MediaLibrary({
           ))}
         </Select>
         {q && (
-          <Link prefetch={false}
+          <Link
+            prefetch={false}
             href={buildUrl(folder, '')}
             className="text-xs text-muted-strong transition-colors hover:text-foreground"
           >
@@ -187,7 +188,12 @@ export function MediaLibrary({
           >
             <div className="relative aspect-square bg-surface-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={item.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+              <img
+                src={item.url}
+                alt=""
+                loading="lazy"
+                className="h-full w-full object-contain p-2"
+              />
               {item.inUse && (
                 <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-green-600/90 px-2 py-1 text-[0.6rem] font-medium text-white">
                   <CheckCircle2 className="h-3 w-3" /> Kullanımda
@@ -223,7 +229,8 @@ export function MediaLibrary({
       {totalPages > 1 && (
         <nav aria-label="Medya sayfaları" className="mt-8 flex items-center justify-center gap-2">
           {page > 1 && (
-            <Link prefetch={false}
+            <Link
+              prefetch={false}
               href={buildUrl(folder, q, page - 1)}
               className="rounded-md border border-border px-3 py-1.5 text-xs transition-colors hover:bg-surface-2"
             >
@@ -234,7 +241,8 @@ export function MediaLibrary({
             {page} / {totalPages}
           </span>
           {page < totalPages && (
-            <Link prefetch={false}
+            <Link
+              prefetch={false}
               href={buildUrl(folder, q, page + 1)}
               className="rounded-md border border-border px-3 py-1.5 text-xs transition-colors hover:bg-surface-2"
             >

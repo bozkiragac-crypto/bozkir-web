@@ -8,7 +8,11 @@ import { DeleteCatalogButton } from '@/components/admin/DeleteButtons';
 export default async function AdminCatalogsPage() {
   const db = getDb();
   if (!db) {
-    return <p className="rounded-lg border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">Veritabanı bağlantısı yok.</p>;
+    return (
+      <p className="rounded-lg border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">
+        Veritabanı bağlantısı yok.
+      </p>
+    );
   }
 
   const rows = await db.select().from(catalogs).orderBy(asc(catalogs.sortOrder));
@@ -18,9 +22,12 @@ export default async function AdminCatalogsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-medium tracking-tight">Kataloglar</h1>
-          <p className="mt-1 text-sm text-muted-strong">Sitedeki katalog bölümünde gösterilir (kapak + PDF).</p>
+          <p className="mt-1 text-sm text-muted-strong">
+            Sitedeki katalog bölümünde gösterilir (kapak + PDF).
+          </p>
         </div>
-        <Link prefetch={false}
+        <Link
+          prefetch={false}
           href="/admin/kataloglar/yeni"
           className="inline-flex h-11 items-center gap-2 rounded-full bg-foreground px-5 text-sm font-medium text-background transition-opacity hover:opacity-90"
         >
@@ -47,20 +54,33 @@ export default async function AdminCatalogsPage() {
                 <td className="p-4">
                   {c.cover ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.cover} alt="" className="h-12 w-9 rounded object-cover" />
+                    <img
+                      src={c.cover}
+                      alt=""
+                      className="h-12 w-9 rounded bg-surface-2 object-contain p-0.5"
+                    />
                   ) : (
                     <span className="text-xs text-muted">yok</span>
                   )}
                 </td>
                 <td className="p-4">
-                  <Link prefetch={false} href={`/admin/kataloglar/${c.id}`} className="font-medium hover:underline">
+                  <Link
+                    prefetch={false}
+                    href={`/admin/kataloglar/${c.id}`}
+                    className="font-medium hover:underline"
+                  >
                     {c.title}
                   </Link>
                 </td>
                 <td className="numerals p-4 text-muted-strong">{c.year ?? '—'}</td>
                 <td className="p-4">
                   {c.pdfUrl ? (
-                    <a href={c.pdfUrl} target="_blank" rel="noopener noreferrer" className="text-xs underline underline-offset-4">
+                    <a
+                      href={c.pdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs underline underline-offset-4"
+                    >
                       var
                     </a>
                   ) : (
@@ -81,7 +101,8 @@ export default async function AdminCatalogsPage() {
                 <td className="numerals p-4 text-muted-strong">{c.sortOrder}</td>
                 <td className="p-4 text-right">
                   <div className="flex justify-end gap-2">
-                    <Link prefetch={false}
+                    <Link
+                      prefetch={false}
                       href={`/admin/kataloglar/${c.id}`}
                       className="rounded-md border border-border px-3 py-1.5 text-xs transition-colors hover:bg-surface-2"
                     >

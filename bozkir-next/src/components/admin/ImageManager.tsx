@@ -91,9 +91,16 @@ export function ImageManager({
       {images.length > 0 ? (
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {images.map((url, i) => (
-            <li key={`${url}-${i}`} className="group relative overflow-hidden rounded-md border border-border bg-surface-2">
+            <li
+              key={`${url}-${i}`}
+              className="group relative overflow-hidden rounded-md border border-border bg-surface-2"
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt="" className="aspect-square w-full object-cover" />
+              <img
+                src={url}
+                alt=""
+                className="aspect-square w-full bg-surface-2 object-contain p-2"
+              />
               {i === 0 && (
                 <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-foreground px-2 py-1 text-[0.6rem] font-medium text-background">
                   <Star className="h-3 w-3" /> Kapak

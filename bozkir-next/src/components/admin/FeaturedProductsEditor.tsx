@@ -106,7 +106,13 @@ export function FeaturedProductsEditor({
                 </span>
                 <span className="relative h-11 w-11 flex-none overflow-hidden rounded-md bg-surface-2">
                   {p.thumb ? (
-                    <SmartImage src={p.thumb} alt="" fill sizes="44px" className="object-cover" />
+                    <SmartImage
+                      src={p.thumb}
+                      alt=""
+                      fill
+                      sizes="44px"
+                      className="object-contain p-0.5"
+                    />
                   ) : null}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -198,7 +204,13 @@ export function FeaturedProductsEditor({
                 <li key={p.id} className="flex items-center gap-3 py-3">
                   <span className="relative h-10 w-10 flex-none overflow-hidden rounded-md bg-surface-2">
                     {p.thumb ? (
-                      <SmartImage src={p.thumb} alt="" fill sizes="40px" className="object-cover" />
+                      <SmartImage
+                        src={p.thumb}
+                        alt=""
+                        fill
+                        sizes="40px"
+                        className="object-contain p-0.5"
+                      />
                     ) : null}
                   </span>
                   <span className="min-w-0 flex-1">

@@ -248,7 +248,11 @@ export function ProductsTable({ rows, cats, total, page, totalPages, filters }: 
                 <td className="p-4">
                   {p.thumb ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.thumb} alt="" className="h-12 w-12 rounded object-cover" />
+                    <img
+                      src={p.thumb}
+                      alt=""
+                      className="h-12 w-12 rounded bg-surface-2 object-contain p-0.5"
+                    />
                   ) : (
                     <span className="flex h-12 w-12 items-center justify-center rounded bg-surface-2 text-[0.6rem] text-muted">
                       yok

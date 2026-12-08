@@ -9,7 +9,11 @@ import { DeleteCategoryButton } from '@/components/admin/DeleteButtons';
 export default async function AdminCategoriesPage() {
   const db = getDb();
   if (!db) {
-    return <p className="rounded-lg border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">Veritabanı bağlantısı yok.</p>;
+    return (
+      <p className="rounded-lg border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">
+        Veritabanı bağlantısı yok.
+      </p>
+    );
   }
 
   const rows = await db.select().from(categories).orderBy(asc(categories.sortOrder));
@@ -33,9 +37,12 @@ export default async function AdminCategoriesPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-medium tracking-tight">Kategoriler</h1>
-          <p className="mt-1 text-sm text-muted-strong">Koleksiyonlar ve vitrin. Ürünler kategorilere göre gruplanır.</p>
+          <p className="mt-1 text-sm text-muted-strong">
+            Koleksiyonlar ve vitrin. Ürünler kategorilere göre gruplanır.
+          </p>
         </div>
-        <Link prefetch={false}
+        <Link
+          prefetch={false}
           href="/admin/kategoriler/yeni"
           className="inline-flex h-11 items-center gap-2 rounded-full bg-foreground px-5 text-sm font-medium text-background transition-opacity hover:opacity-90"
         >
@@ -63,30 +70,46 @@ export default async function AdminCategoriesPage() {
                 <td className="p-4">
                   {c.thumbnail ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.thumbnail} alt="" className="h-10 w-10 rounded object-cover" />
+                    <img
+                      src={c.thumbnail}
+                      alt=""
+                      className="h-10 w-10 rounded bg-surface-2 object-contain p-0.5"
+                    />
                   ) : (
                     <span className="text-xs text-muted">yok</span>
                   )}
                 </td>
                 <td className="p-4">
-                  <Link prefetch={false} href={`/admin/kategoriler/${c.id}`} className="font-medium hover:underline">
+                  <Link
+                    prefetch={false}
+                    href={`/admin/kategoriler/${c.id}`}
+                    className="font-medium hover:underline"
+                  >
                     {c.name}
                   </Link>
                 </td>
                 <td className="p-4 text-muted-strong">{c.slug}</td>
                 <td className="p-4">{c.featured ? 'Evet' : '—'}</td>
                 <td className="p-4">
-                  <span className={c.isActive ? 'rounded-full bg-surface-2 px-2.5 py-1 text-xs text-success' : 'rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted-strong'}>
+                  <span
+                    className={
+                      c.isActive
+                        ? 'rounded-full bg-surface-2 px-2.5 py-1 text-xs text-success'
+                        : 'rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted-strong'
+                    }
+                  >
                     {c.isActive ? 'Aktif' : 'Pasif'}
                   </span>
                 </td>
-                <td className="numerals p-4 text-muted-strong">
-                  {countsBySlug.get(c.slug) ?? 0}
-                </td>
+                <td className="numerals p-4 text-muted-strong">{countsBySlug.get(c.slug) ?? 0}</td>
                 <td className="numerals p-4 text-muted-strong">{c.sortOrder}</td>
                 <td className="p-4 text-right">
                   <div className="flex justify-end gap-2">
-                    <Link prefetch={false} href={`/admin/kategoriler/${c.id}`} className="rounded-md border border-border px-3 py-1.5 text-xs transition-colors hover:bg-surface-2">
+                    <Link
+                      prefetch={false}
+                      href={`/admin/kategoriler/${c.id}`}
+                      className="rounded-md border border-border px-3 py-1.5 text-xs transition-colors hover:bg-surface-2"
+                    >
                       Düzenle
                     </Link>
                     <DeleteCategoryButton id={c.id} name={c.name} />
