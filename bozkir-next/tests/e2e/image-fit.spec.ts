@@ -38,4 +38,20 @@ test.describe('Görsel sığdırma (kırpma yok)', () => {
     await expect(image).toBeVisible();
     await expect(image).toHaveCSS('object-fit', 'contain');
   });
+
+  test('ana sayfa ürün ve vitrin çerçeveleri kare görünür', async ({ page }) => {
+    await gotoWithRetry(page, '/tr');
+
+    const card = page.locator('#urunler [data-product-card] a > div').first();
+    await expect(card).toBeVisible();
+    const cardBox = await card.boundingBox();
+    expect(cardBox).not.toBeNull();
+    expect(Math.abs(cardBox!.width - cardBox!.height)).toBeLessThan(2);
+
+    const tile = page.locator('#vitrin li > button > div').first();
+    await expect(tile).toBeVisible();
+    const tileBox = await tile.boundingBox();
+    expect(tileBox).not.toBeNull();
+    expect(Math.abs(tileBox!.width - tileBox!.height)).toBeLessThan(2);
+  });
 });

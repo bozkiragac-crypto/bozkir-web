@@ -19,6 +19,21 @@ interface MaterialStoryProps {
 }
 
 /**
+ * Kare panelde harf kutusu bırakan dikey/yatay kategori görselleri yerine,
+ * aynı temayı anlatan kare galeri fotoğrafları kullanılır. Kare kategori
+ * görselleri (MDF Lam, Suntalam, MDF) kendi fotoğraflarını korur.
+ */
+const HOME_STORY_IMAGES: Record<string, string> = {
+  'kapi-panel': '/images/gallery/odessa.webp',
+  'lak-panel': '/images/gallery/SGL_770.webp',
+  sunta: '/images/gallery/VT_084.webp',
+};
+
+function storyImage(category: Category): string | undefined {
+  return HOME_STORY_IMAGES[category.slug] ?? category.heroImage ?? undefined;
+}
+
+/**
  * "Malzemeyi Keşfet" — masaüstünde CSS sticky + ScrollTrigger scrub,
  * mobilde yatay kaydırmalı kart akışı (pinning yok).
  * Bölüm sonunda panel kesiti (3D) yer alır; 3D tüm kırılımlarda çalışır,
@@ -87,42 +102,45 @@ export function MaterialStory({ categories }: MaterialStoryProps) {
       {/* Mobil: yatay kaydırma — pinning yok, kartlar kısmi görünür (keşfedilebilirlik). */}
       <div className="mt-10 lg:hidden">
         <div className="scrollbar-none flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--gutter)]">
-          {items.map((c) => (
-            <article key={c.id} className="w-[78vw] max-w-[320px] flex-none snap-start">
-              <Link href={`/kategoriler/${c.slug}`} className="group block">
-                <div className="relative aspect-[4/5] overflow-hidden rounded-lg border border-border bg-surface-2">
-                  {c.heroImage ? (
-                    <Image
-                      src={c.heroImage}
-                      alt={c.name}
-                      fill
-                      sizes="78vw"
-                      className="object-contain p-2"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-sm text-muted">
-                      {t('home.story.imageSoon')}
-                    </div>
-                  )}
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
-                  <span className="absolute bottom-3 start-3 rounded-full bg-black/45 px-3 py-1 text-[0.75rem] tracking-[0.14em] text-white/90 uppercase backdrop-blur-sm">
-                    {c.name}
-                  </span>
-                </div>
-                <h3 className="mt-3 text-base font-medium tracking-tight">{c.name}</h3>
-                <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-strong">
-                  {c.description}
-                </p>
-              </Link>
-              <Link
-                href={`/urunler?kategori=${c.slug}`}
-                className="tap-target mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-muted-strong transition-colors hover:text-foreground"
-              >
-                {t('home.story.productsCta')}
-                <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
-              </Link>
-            </article>
-          ))}
+          {items.map((c) => {
+            const image = storyImage(c);
+            return (
+              <article key={c.id} className="w-[78vw] max-w-[320px] flex-none snap-start">
+                <Link href={`/kategoriler/${c.slug}`} className="group block">
+                  <div className="relative aspect-square overflow-hidden rounded-lg border border-border bg-surface-2">
+                    {image ? (
+                      <Image
+                        src={image}
+                        alt={c.name}
+                        fill
+                        sizes="78vw"
+                        className="object-contain"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-sm text-muted">
+                        {t('home.story.imageSoon')}
+                      </div>
+                    )}
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                    <span className="absolute bottom-3 start-3 rounded-full bg-black/45 px-3 py-1 text-[0.75rem] tracking-[0.14em] text-white/90 uppercase backdrop-blur-sm">
+                      {c.name}
+                    </span>
+                  </div>
+                  <h3 className="mt-3 text-base font-medium tracking-tight">{c.name}</h3>
+                  <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-strong">
+                    {c.description}
+                  </p>
+                </Link>
+                <Link
+                  href={`/urunler?kategori=${c.slug}`}
+                  className="tap-target mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-muted-strong transition-colors hover:text-foreground"
+                >
+                  {t('home.story.productsCta')}
+                  <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
+                </Link>
+              </article>
+            );
+          })}
         </div>
       </div>
 
@@ -211,7 +229,7 @@ export function MaterialStory({ categories }: MaterialStoryProps) {
             <div className="order-1 lg:order-2">
               <div
                 data-panel
-                className="relative h-[36svh] min-h-[200px] w-full overflow-hidden rounded-2xl border border-border bg-surface-2 shadow-[0_50px_120px_-60px_rgba(0,0,0,0.55)] will-change-transform sm:h-[46svh] lg:h-[min(64svh,660px)]"
+                className="relative h-[36svh] min-h-[200px] w-full overflow-hidden rounded-2xl border border-border bg-surface-2 shadow-[0_50px_120px_-60px_rgba(0,0,0,0.55)] will-change-transform sm:h-[46svh] lg:aspect-square lg:h-auto lg:max-h-[calc(100svh-4rem)]"
               >
                 {items.map((c, i) => (
                   <div
@@ -225,13 +243,13 @@ export function MaterialStory({ categories }: MaterialStoryProps) {
                     )}
                     aria-hidden={i !== active}
                   >
-                    {c.heroImage ? (
+                    {storyImage(c) ? (
                       <Image
-                        src={c.heroImage}
+                        src={storyImage(c)!}
                         alt={c.name}
                         fill
                         sizes="(max-width: 1024px) 100vw, 55vw"
-                        className="object-contain p-4"
+                        className="object-contain"
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center text-sm text-muted">
@@ -240,7 +258,6 @@ export function MaterialStory({ categories }: MaterialStoryProps) {
                     )}
                   </div>
                 ))}
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
                 <span className="pointer-events-none absolute bottom-4 start-4 rounded-full bg-black/40 px-4 py-1.5 text-[0.75rem] tracking-[0.14em] text-white/90 uppercase backdrop-blur-sm lg:bottom-5 lg:start-5">
                   {current?.name}
                 </span>

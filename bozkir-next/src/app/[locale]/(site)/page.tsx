@@ -125,7 +125,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         <UsageAndGuide areas={applications} guide={guide} locale={lang} />
         <ManifestoStats locale={lang} stats={aboutStats.stats} />
         {process && <ProcessSteps block={process} locale={lang} />}
-        <CatalogSection locale={lang} />
+        <CatalogSection locale={lang} coverAspect="square" />
         <SocialProof testimonials={testimonials} brands={fallbackBrands} locale={lang} />
         <SupplyLogistics locale={lang} />
         {faq && <FaqAccordion block={faq} locale={lang} />}

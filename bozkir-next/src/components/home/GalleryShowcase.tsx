@@ -21,8 +21,9 @@ export interface ShowcaseItem {
 
 const MAX_ITEMS = 12;
 
-// Editoryal ritim: değişken oran deseni (döngüsel).
-const RATIOS = ['aspect-[4/5]', 'aspect-square', 'aspect-square', 'aspect-[3/4]'];
+// Ürün fotoğrafları çoğunlukla kare; sabit kare çerçeve görseli kırpmadan
+// doldurur ve mozaikteki gereksiz boşlukları kaldırır.
+const TILE_ASPECT = 'aspect-square';
 
 /**
  * "Malzeme Vitrini" — editoryal mozaik (CSS columns).
@@ -69,7 +70,7 @@ export function GalleryShowcase({ items: allItems }: { items: ShowcaseItem[] }) 
               <div
                 className={cn(
                   'relative w-full overflow-hidden rounded-lg bg-surface-2 ring-1 ring-transparent transition-[box-shadow] duration-500 ease-[var(--ease-out-expo)] group-hover:ring-border-strong',
-                  RATIOS[i % RATIOS.length],
+                  TILE_ASPECT,
                 )}
               >
                 <Image
@@ -77,7 +78,7 @@ export function GalleryShowcase({ items: allItems }: { items: ShowcaseItem[] }) 
                   alt={item.title}
                   fill
                   sizes="(max-width: 768px) 50vw, (max-width: 1280px) 33vw, 25vw"
-                  className="object-contain p-2 transition-transform duration-700 ease-[var(--ease-out-expo)]"
+                  className="object-contain transition-transform duration-700 ease-[var(--ease-out-expo)]"
                 />
                 <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent p-4 pt-12 md:translate-y-2 md:opacity-0 md:transition-[opacity,transform] md:duration-500 md:ease-[var(--ease-out-expo)] md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100 md:group-hover:translate-y-0 md:group-hover:opacity-100">
                   {item.tag && (

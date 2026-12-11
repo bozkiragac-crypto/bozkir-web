@@ -6,19 +6,35 @@ import { ChapterMark } from '@/components/ui/ChapterMark';
 import { Reveal } from '@/components/animations/Reveal';
 import { CatalogActions } from '@/components/catalog/CatalogActions';
 import { dictForRequest } from '@/i18n/server';
+import { cn } from '@/lib/utils';
 import type { Locale } from '@/i18n/config';
 import type { Catalog } from '@/types/catalog';
 
-function Cover({ catalog, placeholder }: { catalog: Catalog; placeholder: string }) {
+type CoverAspect = 'portrait' | 'square';
+
+function Cover({
+  catalog,
+  placeholder,
+  aspect = 'portrait',
+}: {
+  catalog: Catalog;
+  placeholder: string;
+  aspect?: CoverAspect;
+}) {
   return (
-    <div className="relative mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-lg bg-surface-2">
+    <div
+      className={cn(
+        'relative mx-auto w-full max-w-xs overflow-hidden rounded-lg bg-surface-2',
+        aspect === 'square' ? 'aspect-square' : 'aspect-[3/4]',
+      )}
+    >
       {catalog.cover ? (
         <Image
           src={catalog.cover}
           alt={catalog.title}
           fill
           sizes="(max-width: 768px) 80vw, 320px"
-          className="object-contain p-2"
+          className="object-contain"
         />
       ) : (
         <div className="flex h-full flex-col items-center justify-center gap-4 text-muted">
@@ -33,7 +49,14 @@ function Cover({ catalog, placeholder }: { catalog: Catalog; placeholder: string
   );
 }
 
-export async function CatalogSection({ locale }: { locale: Locale }) {
+export async function CatalogSection({
+  locale,
+  coverAspect = 'portrait',
+}: {
+  locale: Locale;
+  /** Ana sayfada kare kapak görseli kendi çerçevesini doldurur. */
+  coverAspect?: CoverAspect;
+}) {
   const dict = await dictForRequest(locale);
   const h = dict.home.catalog;
   const catalogs = await getCatalogs(locale);
@@ -51,14 +74,19 @@ export async function CatalogSection({ locale }: { locale: Locale }) {
             data-single-catalog
             className="flex flex-col gap-6 rounded-xl border border-border bg-surface p-6 sm:flex-row sm:items-center md:p-8"
           >
-            <div className="relative mx-auto aspect-[3/4] w-32 flex-none overflow-hidden rounded-lg bg-surface-2 sm:mx-0">
+            <div
+              className={cn(
+                'relative mx-auto w-32 flex-none overflow-hidden rounded-lg bg-surface-2 sm:mx-0',
+                coverAspect === 'square' ? 'aspect-square' : 'aspect-[3/4]',
+              )}
+            >
               {catalog.cover ? (
                 <Image
                   src={catalog.cover}
                   alt={catalog.title}
                   fill
                   sizes="(max-width: 640px) 50vw, 128px"
-                  className="object-contain p-1.5"
+                  className="object-contain"
                 />
               ) : (
                 <div className="flex h-full flex-col items-center justify-center gap-3 text-muted">
@@ -98,7 +126,7 @@ export async function CatalogSection({ locale }: { locale: Locale }) {
       {featured && (
         <Reveal>
           <div className="grid items-center gap-12 rounded-xl border border-border bg-surface p-8 md:grid-cols-[1fr_1.2fr] md:p-14">
-            <Cover catalog={featured} placeholder={h.placeholder} />
+            <Cover catalog={featured} placeholder={h.placeholder} aspect={coverAspect} />
             <div>
               <p className="text-eyebrow">{h.eyebrow}</p>
               <h2 className="text-section mt-4">{featured.title}</h2>
@@ -118,14 +146,19 @@ export async function CatalogSection({ locale }: { locale: Locale }) {
           {rest.map((catalog) => (
             <Reveal key={catalog.id}>
               <div className="flex h-full flex-col rounded-xl border border-border bg-surface p-6">
-                <div className="relative mx-auto aspect-[3/4] w-40 overflow-hidden rounded-lg bg-surface-2">
+                <div
+                  className={cn(
+                    'relative mx-auto w-40 overflow-hidden rounded-lg bg-surface-2',
+                    coverAspect === 'square' ? 'aspect-square' : 'aspect-[3/4]',
+                  )}
+                >
                   {catalog.cover ? (
                     <Image
                       src={catalog.cover}
                       alt={catalog.title}
                       fill
                       sizes="160px"
-                      className="object-contain p-2"
+                      className="object-contain"
                     />
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-3 text-muted">

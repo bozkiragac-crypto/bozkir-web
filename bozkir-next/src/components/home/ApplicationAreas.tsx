@@ -32,14 +32,14 @@ export async function ApplicationAreas({
       {items.map((item, i) => (
         <Reveal key={item.id} delay={i * 0.05}>
           <article className="group">
-            <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-surface-2 md:aspect-square">
+            <div className="relative aspect-square overflow-hidden rounded-lg bg-surface-2">
               {item.imageUrl ? (
                 <Image
                   src={item.imageUrl}
                   alt={item.title}
                   fill
                   sizes="(max-width: 768px) 100vw, 33vw"
-                  className="object-contain p-2 transition-transform duration-700 ease-[var(--ease-out-expo)]"
+                  className="object-contain transition-transform duration-700 ease-[var(--ease-out-expo)]"
                 />
               ) : (
                 <div className="flex h-full items-center justify-center text-xs tracking-[0.14em] text-muted uppercase">

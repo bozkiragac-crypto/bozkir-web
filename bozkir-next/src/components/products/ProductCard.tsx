@@ -40,9 +40,12 @@ function preloadQuickViewAssets(image?: string) {
 export function ProductCard({
   product,
   priority = false,
+  imageAspect = 'portrait',
 }: {
   product: Product;
   priority?: boolean;
+  /** Ana sayfada kare ürün fotoğrafları kare çerçevede boşluksuz görünür. */
+  imageAspect?: 'portrait' | 'square';
 }) {
   const [broken, setBroken] = useState(false);
   const [brokenAlt, setBrokenAlt] = useState(false);
@@ -108,7 +111,12 @@ export function ProductCard({
         }}
         onBlur={() => setHover(false)}
       >
-        <div className="sheen relative aspect-[4/5] overflow-hidden rounded-lg bg-surface-2 ring-1 ring-transparent transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-expo)] group-hover:-translate-y-1 group-hover:shadow-[var(--card-shadow)] group-hover:ring-border-strong">
+        <div
+          className={cn(
+            'sheen relative overflow-hidden rounded-lg bg-surface-2 ring-1 ring-transparent transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-expo)] group-hover:-translate-y-1 group-hover:shadow-[var(--card-shadow)] group-hover:ring-border-strong',
+            imageAspect === 'square' ? 'aspect-square' : 'aspect-[4/5]',
+          )}
+        >
           {image && !broken ? (
             <>
               <SmartImage
@@ -118,7 +126,10 @@ export function ProductCard({
                 priority={priority}
                 sizes="(max-width: 768px) 50vw, 25vw"
                 onError={() => setBroken(true)}
-                className="object-contain p-2 transition-transform duration-700 ease-[var(--ease-out-expo)]"
+                className={cn(
+                  'object-contain transition-transform duration-700 ease-[var(--ease-out-expo)]',
+                  imageAspect === 'portrait' && 'p-2',
+                )}
               />
               {/* 2. görsel yalnız hover/focus'ta yüklenir (bant genişliği tasarrufu). */}
               {secondImage && hover && !brokenAlt ? (
@@ -128,7 +139,10 @@ export function ProductCard({
                   fill
                   sizes="(max-width: 768px) 50vw, 25vw"
                   onError={() => setBrokenAlt(true)}
-                  className="object-contain p-2 opacity-0 transition-opacity duration-700 ease-[var(--ease-out-expo)] group-hover:opacity-100"
+                  className={cn(
+                    'object-contain opacity-0 transition-opacity duration-700 ease-[var(--ease-out-expo)] group-hover:opacity-100',
+                    imageAspect === 'portrait' && 'p-2',
+                  )}
                 />
               ) : null}
             </>

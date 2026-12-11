@@ -49,7 +49,7 @@ export async function FeaturedProducts({ locale }: { locale: Locale }) {
         {products.map((product, i) => (
           <Reveal key={product.id} delay={(i % 4) * 0.05}>
             <div>
-              <ProductCard product={product} />
+              <ProductCard product={product} imageAspect="square" />
               <ProductSpecRail
                 items={buildSpecRail(product, labels)}
                 quote={{
