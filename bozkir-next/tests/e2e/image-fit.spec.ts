@@ -39,6 +39,27 @@ test.describe('Görsel sığdırma (kırpma yok)', () => {
     await expect(image).toHaveCSS('object-fit', 'contain');
   });
 
+  test('lak panel görseli panelde ve vitrinde aynı', async ({ page }) => {
+    await gotoWithRetry(page, '/tr');
+
+    const storyImage = page.locator('[data-testid="story-slide"] img[alt="Lak Panel"]');
+    await expect(storyImage).toHaveCount(1);
+    await expect(storyImage).toHaveCSS('object-fit', 'contain');
+    const storySrc = decodeURIComponent((await storyImage.getAttribute('src')) ?? '');
+    expect(storySrc).toContain('/images/gallery/SGL_859.webp');
+
+    const tile = page.locator('#vitrin li').filter({ hasText: 'Hazar' }).first();
+    const tileImage = tile.locator('img');
+    await expect(tileImage).toHaveCount(1);
+    const tileSrc = decodeURIComponent((await tileImage.getAttribute('src')) ?? '');
+    expect(tileSrc).toContain('/images/gallery/SGL_859.webp');
+
+    const tileFrame = tile.locator('button > div').first();
+    const box = await tileFrame.boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.abs(box!.width - box!.height)).toBeLessThan(2);
+  });
+
   test('ana sayfa ürün ve vitrin çerçeveleri kare görünür', async ({ page }) => {
     await gotoWithRetry(page, '/tr');
 

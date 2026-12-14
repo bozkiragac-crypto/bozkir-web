@@ -25,7 +25,7 @@ interface MaterialStoryProps {
  */
 const HOME_STORY_IMAGES: Record<string, string> = {
   'kapi-panel': '/images/gallery/odessa.webp',
-  'lak-panel': '/images/gallery/SGL_770.webp',
+  'lak-panel': '/images/gallery/SGL_859.webp',
   sunta: '/images/gallery/VT_084.webp',
 };
 

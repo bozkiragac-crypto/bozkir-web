@@ -36,6 +36,15 @@ function baseName(url: string): string {
   );
 }
 
+/**
+ * Vitrinde bazı kategoriler için küratörlü görsel. Lak Panel'de ilk sıradaki
+ * ürün çok koyu kaldığından, "Malzemeyi Keşfet" paneliyle aynı Hazar
+ * fotoğrafı kullanılır.
+ */
+const HOME_SHOWCASE_PICKS: Record<string, { code: string; image: string }> = {
+  'lak-panel': { code: 'SGL-859', image: '/images/gallery/SGL_859.webp' },
+};
+
 /** Kategori başına 2 ürün alarak çeşitli, gerçek bir vitrin sırası kurar. */
 function curatedFromProducts(products: IndexItem[], locale: Locale): ShowcaseItem[] {
   const byCat = new Map<string, IndexItem[]>();
@@ -54,11 +63,13 @@ function curatedFromProducts(products: IndexItem[], locale: Locale): ShowcaseIte
   const out: ShowcaseItem[] = [];
   for (let round = 0; round < 4 && out.length < 12; round++) {
     for (const slug of cats) {
-      const p = byCat.get(slug)?.[round];
+      const pick = round === 0 ? HOME_SHOWCASE_PICKS[slug] : undefined;
+      const preferred = pick ? byCat.get(slug)?.find((p) => p.code === pick.code) : undefined;
+      const p = preferred ?? byCat.get(slug)?.[round];
       if (!p) continue;
       out.push({
         id: p.id,
-        url: publicUrl(p.images[0]!),
+        url: preferred && pick ? pick.image : publicUrl(p.images[0]!),
         title: p.name,
         tag: displayCategory(p.categorySlug, p.category, locale),
         href: `/urunler/${p.slug}`,
