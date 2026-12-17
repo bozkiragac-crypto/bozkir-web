@@ -1,6 +1,4 @@
-'use client';
-
-import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { X, ArrowUpRight } from 'lucide-react';
 import { LocaleLink as Link } from '@/components/ui/LocaleLink';
 import { SmartImage } from '@/components/ui/SmartImage';
@@ -93,14 +91,14 @@ export function ProductQuickView({
           <X className="h-5 w-5" />
         </button>
 
-        <div className="relative aspect-square bg-surface-2 md:aspect-auto md:h-full">
+        <div className="relative aspect-square bg-transparent md:aspect-auto md:h-full">
           {image ? (
             <SmartImage
               src={image}
               alt={product.name}
               fill
               sizes="(max-width: 768px) 100vw, 50vw"
-              className="object-contain p-2"
+              className="object-contain"
             />
           ) : (
             <ImagePlaceholder label={t('catalog.imagePreparing')} />

@@ -39,13 +39,13 @@ export function MegaMenu({
       onMouseEnter={onPointerEnter}
       onMouseLeave={onPointerLeave}
       className={cn(
-        'absolute inset-x-0 top-full hidden border-t border-border bg-background/95 backdrop-blur-xl transition-[opacity,transform] duration-300 ease-[var(--ease-out-expo)] xl:block',
+        'absolute inset-x-0 top-full hidden border-t border-border bg-background/95 backdrop-blur-xl transition-[opacity,transform] duration-150 ease-[var(--ease-out-expo)] lg:block',
         open
           ? 'pointer-events-auto translate-y-0 opacity-100'
-          : 'pointer-events-none -translate-y-2 opacity-0',
+          : 'pointer-events-none -translate-y-1 opacity-0',
       )}
     >
-      <div className="container-x grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-16 py-12">
+      <div className="container-x grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-10 py-10 xl:gap-16 xl:py-12">
         <div>
           <p className="text-eyebrow mb-6">{t('nav.products')}</p>
           <ul className="grid grid-cols-2 gap-x-8 gap-y-1">
@@ -80,10 +80,11 @@ export function MegaMenu({
           <BrandLogo className="absolute start-4 top-4 z-10 h-9" onDark src={logoUrl} />
           {activeCategory?.heroImage ? (
             <Image
-              key={activeCategory.id}
               src={activeCategory.heroImage}
               alt={activeCategory.name}
               fill
+              loading="eager"
+              decoding="async"
               sizes="(max-width: 1280px) 50vw, 40vw"
               className="object-contain p-4"
             />

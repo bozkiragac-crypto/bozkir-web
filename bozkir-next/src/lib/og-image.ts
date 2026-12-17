@@ -1,5 +1,5 @@
-import sharp from 'sharp';
-import { isOwnMediaPath, isOwnStorageUrl } from '@/lib/storage/s3';
+﻿import sharp from 'sharp';
+import { getObject, isOwnMediaPath, isOwnStorageUrl, toObjectKey } from '@/lib/storage/s3';
 import { siteConfig } from '@/config/site';
 
 const MAX_BYTES = Number(process.env.OG_IMAGE_MAX_BYTES ?? 8 * 1024 * 1024);
@@ -25,7 +25,12 @@ function resolveSafeImageUrl(raw: string): URL | null {
 }
 
 /**
- * Uzak görseli `ImageResponse` için JPEG data URL'e çevirir.
+ * Ürün görselini `ImageResponse` için JPEG data URL'e çevirir.
+ *
+ * Önce kendi nesne depomuzdan (MinIO/S3) anahtar ile doğrudan okur; bu,
+ * OG üretiminin kendi public URL'ine HTTP ile dönmesini (Docker iç ağında
+ * zaman aşımı / erişim sorunu) önler. Doğrudan okuma mümkün değilse güvenli
+ * HTTP fetch'e düşer.
  *
  * Neden JPEG: Satori/next-og WebP'yi çözemiyor ("u2 is not iterable") ve
  * yüklenen tüm görseller WebP'ye dönüştürülüyor. sharp ile 1200x630 cover
@@ -38,7 +43,31 @@ export async function remoteImageToJpegDataUrl(
 ): Promise<string | null> {
   if (!url || url.startsWith('data:')) return url || null;
 
-  const target = resolveSafeImageUrl(url);
+  const buf = await readImageBytes(url);
+  if (!buf || buf.byteLength === 0 || buf.byteLength > MAX_BYTES) return null;
+  try {
+    const out = await sharp(Buffer.from(buf))
+      .resize(width, height, { fit: 'cover', position: 'centre' })
+      .jpeg({ quality: 82 })
+      .toBuffer();
+    return `data:image/jpeg;base64,${out.toString('base64')}`;
+  } catch {
+    return null;
+  }
+}
+
+async function readImageBytes(raw: string): Promise<Uint8Array | null> {
+  const key = toObjectKey(raw);
+  if (key) {
+    try {
+      const obj = await getObject(key);
+      if (obj.bytes.byteLength > 0) return obj.bytes;
+    } catch {
+      // Depodan okunamadıysa güvenli HTTP fetch'e düş.
+    }
+  }
+
+  const target = resolveSafeImageUrl(raw);
   if (!target) return null;
 
   const controller = new AbortController();
@@ -56,12 +85,7 @@ export async function remoteImageToJpegDataUrl(
 
     const buf = Buffer.from(await res.arrayBuffer());
     if (buf.byteLength > MAX_BYTES) return null;
-
-    const out = await sharp(buf)
-      .resize(width, height, { fit: 'cover', position: 'centre' })
-      .jpeg({ quality: 82 })
-      .toBuffer();
-    return `data:image/jpeg;base64,${out.toString('base64')}`;
+    return buf;
   } catch {
     return null;
   } finally {

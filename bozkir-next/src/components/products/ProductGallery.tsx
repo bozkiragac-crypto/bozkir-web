@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronLeft, ChevronRight, Expand } from 'lucide-react';
@@ -16,7 +16,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
   const current = images[active];
   const showPlaceholder = !current || broken[active];
 
-  // Masaüstünde imleci takip eden büyüteç (hover + reduced-motion guard'lı).
+  // MasaÃ¼stÃ¼nde imleci takip eden bÃ¼yÃ¼teÃ§ (hover + reduced-motion guard'lÄ±).
   const stageRef = useRef<HTMLDivElement>(null);
   const canZoom = useRef(false);
   useEffect(() => {
@@ -47,10 +47,10 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
     img.style.transformOrigin = '';
   };
 
-  // Mobil: kaydırmalı (swipe) galeri.
+  // Mobil: kaydÄ±rmalÄ± (swipe) galeri.
   const mobileRef = useRef<HTMLDivElement>(null);
-  // Programatik kaydırmadan sonra gelen eski `scroll` olayları aktif görseli
-  // geri yazmasın; gerçek kullanıcı etkileşimi kilidi açar.
+  // Programatik kaydÄ±rmadan sonra gelen eski `scroll` olaylarÄ± aktif gÃ¶rseli
+  // geri yazmasÄ±n; gerÃ§ek kullanÄ±cÄ± etkileÅŸimi kilidi aÃ§ar.
   const scrollTarget = useRef<number | null>(null);
   const unlockScroll = () => {
     scrollTarget.current = null;
@@ -68,7 +68,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
     el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
   };
 
-  // Sağ/sol düğmeleri: aktif görseli değiştirir, mobilde kaydırmayı da eşitler.
+  // SaÄŸ/sol dÃ¼ÄŸmeleri: aktif gÃ¶rseli deÄŸiÅŸtirir, mobilde kaydÄ±rmayÄ± da eÅŸitler.
   const goTo = (i: number) => {
     if (images.length < 2) return;
     const next = (i + images.length) % images.length;
@@ -99,11 +99,14 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
     );
   }
 
-  const lightboxItems: LightboxItem[] = images.map((url, i) => ({ url, alt: `${alt} — ${i + 1}` }));
+  const lightboxItems: LightboxItem[] = images.map((url, i) => ({
+    url,
+    alt: `${alt} â€” ${i + 1}`,
+  }));
 
   return (
     <div>
-      {/* Mobil: yatay kaydırmalı galeri + nokta göstergesi */}
+      {/* Mobil: yatay kaydÄ±rmalÄ± galeri + nokta gÃ¶stergesi */}
       <div className="no-print lg:hidden">
         <div className="relative">
           <div
@@ -118,13 +121,13 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
                 key={`${url}-${i}`}
                 type="button"
                 onClick={() => setLightbox(i)}
-                aria-label={`${i + 1} / ${images.length} — ${t('home.gallery.expand')}`}
-                className="relative aspect-square w-full flex-none snap-center overflow-hidden rounded-lg bg-surface-2"
+                aria-label={`${i + 1} / ${images.length} â€” ${t('home.gallery.expand')}`}
+                className="relative aspect-square w-full flex-none snap-center overflow-hidden rounded-lg bg-transparent"
               >
                 {!broken[i] ? (
                   <SmartImage
                     src={url}
-                    alt={`${alt} — ${i + 1}`}
+                    alt={`${alt} â€” ${i + 1}`}
                     fill
                     priority={i === 0}
                     sizes="100vw"
@@ -183,11 +186,11 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
         )}
       </div>
 
-      {/* Masaüstü (+ yazdırma): büyüteçli ana görsel + küçük görseller */}
+      {/* MasaÃ¼stÃ¼ (+ yazdÄ±rma): bÃ¼yÃ¼teÃ§li ana gÃ¶rsel + kÃ¼Ã§Ã¼k gÃ¶rseller */}
       <div className="hidden lg:block print:block">
         <div
           ref={stageRef}
-          className="group relative aspect-square overflow-hidden rounded-lg bg-surface-2 print:aspect-auto print:h-[7cm]"
+          className="group relative aspect-square overflow-hidden rounded-lg bg-transparent print:aspect-auto print:h-[7cm]"
           onMouseEnter={zoomEnter}
           onMouseMove={zoomMove}
           onMouseLeave={zoomLeave}
@@ -251,7 +254,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
                   aria-label={`${i + 1} / ${images.length}`}
                   aria-current={i === active}
                   className={cn(
-                    'relative block h-20 w-20 overflow-hidden rounded-md border bg-surface-2 transition-[border-color,transform] duration-300 ease-[var(--ease-out-expo)]',
+                    'relative block h-20 w-20 overflow-hidden rounded-md border bg-transparent transition-[border-color,transform] duration-300 ease-[var(--ease-out-expo)]',
                     i === active
                       ? 'border-foreground'
                       : 'border-border hover:-translate-y-0.5 hover:border-border-strong',
@@ -264,7 +267,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
                       fill
                       sizes="80px"
                       onError={() => setBroken((b) => ({ ...b, [i]: true }))}
-                      className="object-contain p-1"
+                      className="object-contain"
                     />
                   ) : (
                     <ImagePlaceholder iconClassName="h-4 w-4" />

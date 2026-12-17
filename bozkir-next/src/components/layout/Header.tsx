@@ -1,7 +1,7 @@
 'use client';
 
 import { LocaleLink as Link } from '@/components/ui/LocaleLink';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Menu, Search, ChevronDown } from 'lucide-react';
 import type { Category } from '@/types/category';
@@ -30,6 +30,7 @@ export function Header({
   logoUrl,
 }: HeaderProps & { brandName?: string; nav?: NavSettingItem[]; logoUrl?: string }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { t, navLabel, locale } = useDictionary();
   const navItems: NavSettingItem[] = (
     nav?.length
@@ -53,15 +54,16 @@ export function Header({
       window.clearTimeout(closeTimer.current);
       closeTimer.current = null;
     }
+    router.prefetch(`/${locale}/urunler`);
     setMegaOpen(true);
-  }, []);
+  }, [locale, router]);
 
   const scheduleCloseMega = useCallback(() => {
     if (closeTimer.current) window.clearTimeout(closeTimer.current);
     closeTimer.current = window.setTimeout(() => {
       setMegaOpen(false);
       closeTimer.current = null;
-    }, 220);
+    }, 180);
   }, []);
 
   useEffect(() => {
@@ -154,7 +156,7 @@ export function Header({
             />
             <span
               className={cn(
-                'hidden truncate text-[0.9rem] font-semibold tracking-[0.14em] uppercase transition-colors sm:block',
+                'min-w-0 truncate text-[0.72rem] font-semibold tracking-[0.1em] uppercase transition-colors sm:text-[0.9rem] sm:tracking-[0.14em]',
                 onDark ? 'text-white' : 'text-foreground',
               )}
             >

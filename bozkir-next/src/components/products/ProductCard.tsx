@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import dynamic from 'next/dynamic';
 import { LocaleLink as Link } from '@/components/ui/LocaleLink';
@@ -44,7 +44,7 @@ export function ProductCard({
 }: {
   product: Product;
   priority?: boolean;
-  /** Ana sayfada kare ürün fotoğrafları kare çerçevede boşluksuz görünür. */
+  /** Ana sayfada kare Ã¼rÃ¼n fotoÄŸraflarÄ± kare Ã§erÃ§evede boÅŸluksuz gÃ¶rÃ¼nÃ¼r. */
   imageAspect?: 'portrait' | 'square';
 }) {
   const [broken, setBroken] = useState(false);
@@ -65,10 +65,10 @@ export function ProductCard({
   }, [actionsOpen]);
   const image = product.thumbnail ?? product.images[0];
   const secondImage = product.images.find((u) => u !== image);
-  // Kart alt satırı: kategori + (varsa) kalınlık/yüzey. Renk yalnızca hover
-  // rozetlerinde kalır; böylece kartta aynı bilgi iki kez görünmez.
+  // Kart alt satÄ±rÄ±: kategori + (varsa) kalÄ±nlÄ±k/yÃ¼zey. Renk yalnÄ±zca hover
+  // rozetlerinde kalÄ±r; bÃ¶ylece kartta aynÄ± bilgi iki kez gÃ¶rÃ¼nmez.
   const thicknessLabel = product.thicknesses?.slice(0, 2).join(' / ');
-  // Ürün adı zaten renk/ahşap adıysa aynı metni chip olarak tekrar etme.
+  // ÃœrÃ¼n adÄ± zaten renk/ahÅŸap adÄ±ysa aynÄ± metni chip olarak tekrar etme.
   const nameKey = product.name.trim().toLocaleLowerCase('tr');
   const colorChips = (product.colors ?? []).filter(
     (c, i, arr) =>
@@ -83,7 +83,7 @@ export function ProductCard({
     thicknessLabel ?? '',
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(' Â· ');
   const ref = {
     id: product.id,
     slug: product.slug,
@@ -95,7 +95,7 @@ export function ProductCard({
   };
 
   return (
-    // Kök `div`: aksiyon butonları `<a>` DIŞINDA kardeş olarak durur (geçerli HTML + klavye).
+    // KÃ¶k `div`: aksiyon butonlarÄ± `<a>` DIÅINDA kardeÅŸ olarak durur (geÃ§erli HTML + klavye).
     <div className="group relative" data-product-card>
       <Link
         href={`/urunler/${product.slug}`}
@@ -113,7 +113,7 @@ export function ProductCard({
       >
         <div
           className={cn(
-            'sheen relative overflow-hidden rounded-lg bg-surface-2 ring-1 ring-transparent transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-expo)] group-hover:-translate-y-1 group-hover:shadow-[var(--card-shadow)] group-hover:ring-border-strong',
+            'sheen relative overflow-hidden rounded-lg bg-transparent ring-1 ring-transparent transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-expo)] group-hover:-translate-y-1 group-hover:shadow-[var(--card-shadow)] group-hover:ring-border-strong',
             imageAspect === 'square' ? 'aspect-square' : 'aspect-[4/5]',
           )}
         >
@@ -126,12 +126,9 @@ export function ProductCard({
                 priority={priority}
                 sizes="(max-width: 768px) 50vw, 25vw"
                 onError={() => setBroken(true)}
-                className={cn(
-                  'object-contain transition-transform duration-700 ease-[var(--ease-out-expo)]',
-                  imageAspect === 'portrait' && 'p-2',
-                )}
+                className="object-contain transition-transform duration-700 ease-[var(--ease-out-expo)]"
               />
-              {/* 2. görsel yalnız hover/focus'ta yüklenir (bant genişliği tasarrufu). */}
+              {/* 2. gÃ¶rsel yalnÄ±z hover/focus'ta yÃ¼klenir (bant geniÅŸliÄŸi tasarrufu). */}
               {secondImage && hover && !brokenAlt ? (
                 <SmartImage
                   src={secondImage}
@@ -139,10 +136,7 @@ export function ProductCard({
                   fill
                   sizes="(max-width: 768px) 50vw, 25vw"
                   onError={() => setBrokenAlt(true)}
-                  className={cn(
-                    'object-contain opacity-0 transition-opacity duration-700 ease-[var(--ease-out-expo)] group-hover:opacity-100',
-                    imageAspect === 'portrait' && 'p-2',
-                  )}
+                  className="object-contain opacity-0 transition-opacity duration-700 ease-[var(--ease-out-expo)] group-hover:opacity-100"
                 />
               ) : null}
             </>
@@ -150,7 +144,7 @@ export function ProductCard({
             <ImagePlaceholder label={t('catalog.imagePreparing')} />
           )}
 
-          {/* Alt scrim — hover'da derinlik */}
+          {/* Alt scrim â€” hover'da derinlik */}
           <div
             aria-hidden
             className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/40 to-transparent opacity-0 transition-opacity duration-500 ease-[var(--ease-out-expo)] group-hover:opacity-100"
@@ -192,13 +186,13 @@ export function ProductCard({
         </div>
       </Link>
 
-      {/* Mobilde yalnızca favori + "diğer işlemler" görünür; karşılaştırma ve
-          hızlı bakış ikinci dokunuşa alınır. Masaüstünde hover/focus davranışı korunur. */}
+      {/* Mobilde yalnÄ±zca favori + "diÄŸer iÅŸlemler" gÃ¶rÃ¼nÃ¼r; karÅŸÄ±laÅŸtÄ±rma ve
+          hÄ±zlÄ± bakÄ±ÅŸ ikinci dokunuÅŸa alÄ±nÄ±r. MasaÃ¼stÃ¼nde hover/focus davranÄ±ÅŸÄ± korunur. */}
       <div className="absolute end-2 top-2 z-10 flex flex-col items-end gap-2 opacity-100 transition-[opacity,transform] duration-300 ease-[var(--ease-out-expo)] md:translate-x-2 md:opacity-0 md:group-focus-within:translate-x-0 md:group-focus-within:opacity-100 md:group-hover:translate-x-0 md:group-hover:opacity-100">
         <FavoriteButton product={ref} />
         <button
           type="button"
-          aria-label={`${product.name} — ${t('catalog.moreActions')}`}
+          aria-label={`${product.name} â€” ${t('catalog.moreActions')}`}
           aria-expanded={actionsOpen}
           aria-controls={actionsId}
           onClick={(e) => {
@@ -217,7 +211,7 @@ export function ProductCard({
           <CompareButton product={ref} />
           <button
             type="button"
-            aria-label={`${product.name} — ${t('catalog.quickView')}`}
+            aria-label={`${product.name} â€” ${t('catalog.quickView')}`}
             onMouseEnter={() => {
               preloadQuickViewAssets(product.thumbnail ?? product.images[0]);
             }}
