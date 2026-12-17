@@ -50,4 +50,32 @@ test.describe('Görsel yükleme öncelikleri', () => {
     expect(await page.locator('main img[loading="lazy"]').count()).toBeGreaterThan(0);
     await expect(page.locator('main img[loading="eager"]')).toHaveCount(1);
   });
+
+  test('nginx AVIF ve WebP yanıtlarını ayrı cache’ler', async ({ request }) => {
+    const res = await request.get('/api/products?limit=20');
+    const json = await res.json();
+    const image = (json.items ?? []).find(
+      (item: { images?: string[] }) => (item.images?.length ?? 0) > 0,
+    )?.images?.[0] as string | undefined;
+    if (!image) {
+      test.skip(true, 'Ürün görseli yok');
+      return;
+    }
+
+    // Benzersiz URI, önceki koşulardan kalan edge cache'i atlatır.
+    const url = `/_next/image?url=${encodeURIComponent(image)}&w=640&q=75&v=${Date.now()}`;
+    const avifAccept = { Accept: 'image/avif,image/webp,image/*,*/*' };
+    const webpAccept = { Accept: 'image/webp,image/*,*/*' };
+
+    const avif1 = await request.get(url, { headers: avifAccept });
+    expect(avif1.ok()).toBeTruthy();
+    expect(avif1.headers()['content-type']).toContain('image/avif');
+
+    const avif2 = await request.get(url, { headers: avifAccept });
+    expect(avif2.headers()['x-cache-status']).toBe('HIT');
+
+    const webp1 = await request.get(url, { headers: webpAccept });
+    expect(webp1.headers()['content-type']).toContain('image/webp');
+    expect(webp1.headers()['x-cache-status']).not.toBe('HIT');
+  });
 });

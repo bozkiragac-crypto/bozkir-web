@@ -13,3 +13,8 @@ playwright-report
 test-results
 tests
 *.tsbuildinfo
+docs
+.github
+.vscode
+.idea
+*.md
