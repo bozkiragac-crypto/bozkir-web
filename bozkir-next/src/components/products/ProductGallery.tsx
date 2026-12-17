@@ -129,7 +129,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
                     src={url}
                     alt={`${alt} â€” ${i + 1}`}
                     fill
-                    priority={i === 0}
+                    loading={i === 0 ? 'eager' : 'lazy'}
                     sizes="100vw"
                     onError={() => setBroken((b) => ({ ...b, [i]: true }))}
                     className="object-contain"
@@ -202,7 +202,8 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
                 src={current}
                 alt={alt}
                 fill
-                priority
+                priority={active === 0}
+                fetchPriority={active === 0 ? 'high' : undefined}
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 onError={() => setBroken((b) => ({ ...b, [active]: true }))}
                 className="object-contain"

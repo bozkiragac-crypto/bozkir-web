@@ -78,12 +78,12 @@ export function MegaMenu({
 
         <div className="relative h-full min-h-[320px] overflow-hidden rounded-lg bg-surface-2">
           <BrandLogo className="absolute start-4 top-4 z-10 h-9" onDark src={logoUrl} />
-          {activeCategory?.heroImage ? (
+          {open && activeCategory?.heroImage ? (
             <Image
               src={activeCategory.heroImage}
               alt={activeCategory.name}
               fill
-              loading="eager"
+              data-mega-image
               decoding="async"
               sizes="(max-width: 1280px) 50vw, 40vw"
               className="object-contain p-4"

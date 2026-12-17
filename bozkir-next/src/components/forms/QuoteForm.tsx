@@ -15,6 +15,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { X, Phone, Paperclip, CheckCircle2, Plus, Search } from 'lucide-react';
 import { LocaleLink as Link } from '@/components/ui/LocaleLink';
+import { SmartImage } from '@/components/ui/SmartImage';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { track } from '@/lib/analytics';
 import { submitQuote } from '@/lib/api/quote';
@@ -424,12 +425,9 @@ export function QuoteForm({
             {selected.map((p) => (
               <li key={p.slug} className="flex items-center gap-4">
                 {p.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={p.image}
-                    alt=""
-                    className="h-16 w-16 flex-none rounded-lg bg-surface-2 object-contain p-1"
-                  />
+                  <span className="relative h-16 w-16 flex-none overflow-hidden rounded-lg">
+                    <SmartImage src={p.image} alt="" fill sizes="64px" className="object-contain" />
+                  </span>
                 ) : null}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{p.name}</p>
@@ -539,12 +537,15 @@ export function QuoteForm({
                   )}
                 >
                   {product.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={product.image}
-                      alt=""
-                      className="h-10 w-10 flex-none rounded-md bg-surface-2 object-contain p-0.5"
-                    />
+                    <span className="relative h-10 w-10 flex-none overflow-hidden rounded-md">
+                      <SmartImage
+                        src={product.image}
+                        alt=""
+                        fill
+                        sizes="40px"
+                        className="object-contain"
+                      />
+                    </span>
                   ) : (
                     <span className="flex h-10 w-10 flex-none items-center justify-center rounded-md bg-surface-2 text-muted">
                       <Search className="h-4 w-4" aria-hidden />

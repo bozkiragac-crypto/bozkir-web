@@ -86,6 +86,7 @@ export function Hero({ image }: { image?: string }) {
             alt=""
             fill
             priority
+            fetchPriority="high"
             quality={80}
             sizes="100vw"
             className="object-cover object-[50%_45%]"
