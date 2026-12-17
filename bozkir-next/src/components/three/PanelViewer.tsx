@@ -290,11 +290,7 @@ function CameraRig({ signal, fit }: { signal: number; fit: boolean }) {
   const fitted = useMemo(() => {
     if (!fit) return new THREE.Vector3(...CAM);
     const aspect = size.width / Math.max(1, size.height);
-    const distance = THREE.MathUtils.clamp(
-      5.85 / Math.max(aspect, 0.55),
-      5.73,
-      MAX_DISTANCE,
-    );
+    const distance = THREE.MathUtils.clamp(5.85 / Math.max(aspect, 0.55), 5.73, MAX_DISTANCE);
     return new THREE.Vector3(...CAM).normalize().multiplyScalar(distance);
   }, [fit, size.width, size.height]);
 
@@ -360,11 +356,7 @@ export function PanelViewer({
     const controls = controlsRef.current;
     if (!controls) return;
     const offset = controls.object.position.clone().sub(controls.target);
-    const distance = THREE.MathUtils.clamp(
-      offset.length() * factor,
-      MIN_DISTANCE,
-      MAX_DISTANCE,
-    );
+    const distance = THREE.MathUtils.clamp(offset.length() * factor, MIN_DISTANCE, MAX_DISTANCE);
     offset.setLength(distance);
     controls.object.position.copy(controls.target).add(offset);
     controls.update();
@@ -482,9 +474,7 @@ export function PanelViewer({
           dampingFactor={0.08}
           enablePan={false}
           touches={
-            scrollableTouch
-              ? { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }
-              : undefined
+            scrollableTouch ? { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE } : undefined
           }
           enableZoom
           minDistance={MIN_DISTANCE}

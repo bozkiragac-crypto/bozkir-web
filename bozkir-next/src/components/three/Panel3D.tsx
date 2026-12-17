@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Maximize2, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useIsMobile, useMediaQuery } from '@/hooks/useMediaQuery';
 import { useDictionary } from '@/i18n/DictionaryProvider';
 import { Dropdown } from '@/components/ui/Dropdown';
 import type { PanelFinish } from './PanelViewer';
@@ -106,6 +106,9 @@ function hasWebGL(): boolean {
 export function Panel3D() {
   const reduced = useReducedMotion();
   const isMobile = useIsMobile();
+  // Mobil kart düzeni lg (1024px) altında geçerli; dokunma davranışı da aynı
+  // kırılıma göre ayarlanmalı (sm=640px çok dar kalıyor).
+  const scrollableTouch = useMediaQuery('(max-width: 1023px)');
   const { dict } = useDictionary();
   const h = dict.home.material3d;
   const finishes: PanelFinish[] = finishDefs.map((f, i) => ({
@@ -182,8 +185,8 @@ export function Panel3D() {
   ];
 
   const viewerReady = webglOk && seeded;
-  // Mobilde de satır içi WebGL kullanılır; tek parmak kaydırma PanelViewer'da
-  // tarayıcıya bırakılır, iki parmak modeli döndürür.
+  // Mobilde de satır içi WebGL kullanılır; dikey kaydırma tarayıcıya bırakılır,
+  // tek parmak yatay sürükleme modeli döndürür, iki parmak yakınlaştırır.
   const showInlineViewer = viewerReady && (!reduced || started);
 
   return (
@@ -195,7 +198,7 @@ export function Panel3D() {
             active={inView && !fullscreen}
             resetSignal={resetSignal}
             dprMax={isMobile ? 1.25 : 1.5}
-            scrollableTouch={isMobile}
+            scrollableTouch={scrollableTouch}
             autoRotate={!reduced}
             labels={{ zoomIn: h.zoomIn, zoomOut: h.zoomOut, reset: h.resetView }}
           />

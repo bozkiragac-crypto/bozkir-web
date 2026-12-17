@@ -101,7 +101,7 @@ export function MaterialStory({ categories }: MaterialStoryProps) {
 
       {/* Mobil: yatay kaydırma — pinning yok, kartlar kısmi görünür (keşfedilebilirlik). */}
       <div className="mt-10 lg:hidden">
-        <div className="scrollbar-none flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--gutter)]">
+        <div className="scrollbar-none flex snap-x snap-mandatory gap-3 overflow-x-auto overflow-y-hidden px-[var(--gutter)]">
           {items.map((c) => {
             const image = storyImage(c);
             return (
